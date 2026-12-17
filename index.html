@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>攻守城堡</title>
+<link rel="artifact-thumbnail" href="thumb.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a storybook siege game, warm, crafted, readable at a glance
+   IDEA a carved walnut war-table: the battle board in the middle, a parchment quartermaster's ledger beside it, a campaign track of 20 banners on top
+   PICTURE the 12x12 board: meadow (chapter 1) or golden steppe (chapter 2), the house or castle, towers and riders
+   COLOUR walnut housing, parchment cards, banner red for action, gold for coin; chapter 2 swaps in steel blue banners
+   TYPE LXGW WenKai TC for titles and numbers, Noto Sans TC for text
+   LAYOUT laptop: campaign HUD across the top, board left, ledger right; phone: HUD, board, actions, ledger stacked */
+:root{color-scheme:dark;--wood:#21160e;--wood2:#33231a;--wood3:#47321f;--parch:#f6ead0;--parch2:#ead9b3;--ink:#2a1c12;--soft:#6b5533;--light:#f6ead0;--muted:#c2ab84;--red:#c8372d;--red2:#9c2820;--gold:#f2b632;--green:#5fae3a;--accent:#c8372d}
+body.ch2{--accent:#2f6fb0;--red:#2f6fb0;--red2:#1f4f82}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 80% at 50% 0%,var(--wood3),var(--wood) 60%);background-color:var(--wood);color:var(--light);font:500 16px/1.55 "Noto Serif TC","Noto Sans TC",serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Noto Serif TC",serif;font-weight:900;letter-spacing:.04em}
+.gild{background:linear-gradient(#fffbe0,#f7d36a 45%,#e0a020 60%,#a8680a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #3a1c04) drop-shadow(0 0 1px #1a0c02)}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;transition:transform .08s,filter .15s}
+button:hover:not(:disabled){filter:brightness(1.08)}
+button:active:not(:disabled){transform:translateY(1px)}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.app{max-width:1240px;margin:0 auto;padding:12px 16px 28px;display:grid;gap:12px}
+.hud{display:grid;gap:10px;background:linear-gradient(var(--wood3),var(--wood2));border-radius:16px;padding:12px 16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 4px 0 #120c07}
+.hudrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px}
+.brand{display:flex;align-items:baseline;gap:10px;margin-right:auto}
+.brand h1{font-size:30px;line-height:1.05;margin:0;color:var(--gold)}
+.chip{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--accent);color:#fff;white-space:nowrap}
+.stat{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.stat .num{font-size:26px;line-height:1}
+.stat small{color:var(--muted);font-size:13px}
+.hp{flex:1 1 220px;display:grid;gap:4px}
+.hp small{color:var(--muted);font-size:13px;white-space:nowrap}
+.meter{height:12px;background:#120c07;border-radius:6px;overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.6)}
+.meter i{display:block;height:100%;background:var(--green);border-radius:6px;transition:width .2s}
+.track{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:3px;align-items:end}
+.pip{height:10px;border-radius:3px;background:#120c07;position:relative}
+.pip.done{background:var(--gold)}
+.pip.ch2.done{background:#7fb2e6}
+.pip.now{background:var(--light);height:16px;box-shadow:0 0 0 2px var(--accent)}
+.pip.cp::after{content:"";position:absolute;left:50%;bottom:100%;width:2px;height:12px;background:var(--light);transform:translateX(-1px)}
+.pip.cp::before{content:"";position:absolute;left:50%;bottom:calc(100% + 5px);width:10px;height:7px;background:var(--gold);clip-path:polygon(0 0,100% 50%,0 100%)}
+.tracklab{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);gap:8px}
+.tracklab span{white-space:nowrap}
+@media(max-width:600px){#cpLab{display:none}.brand h1{font-size:26px}}
+.main{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.main{grid-template-columns:minmax(0,1fr) 340px}}
+.boardcol{display:grid;gap:8px;align-content:start}
+.timeline{position:relative;height:32px;background:var(--wood2);border-radius:10px;overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,.5)}
+.timeline .fill{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,color-mix(in srgb,var(--gold) 25%,transparent),color-mix(in srgb,var(--gold) 55%,transparent));width:0}
+.timeline .mk{position:absolute;bottom:0;height:8px;width:3px;background:var(--red);border-radius:2px 2px 0 0}
+.timeline span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;white-space:nowrap}
+.boardwrap{position:relative;width:100%;max-width:min(100%,calc(100svh - 230px));min-width:300px;aspect-ratio:1;margin:0 auto;border-radius:16px;overflow:hidden;box-shadow:0 0 0 6px var(--wood3),0 0 0 9px #120c07,0 14px 30px rgba(0,0,0,.45)}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation;display:block}
+.ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(18,12,7,.6)}
+.ov[hidden]{display:none}
+.card,.win{background:linear-gradient(#22346e,#121c44 70%,#0c1330);color:#f4f0e2;border:3px solid #ece4c8;border-radius:10px;box-shadow:0 0 0 3px #0a0f24,inset 0 0 0 2px #3a4f94,0 18px 40px rgba(0,0,0,.5)}
+.card{padding:22px 22px 14px;max-width:400px;width:100%;text-align:center}
+.card h2{font-size:34px;line-height:1.05;margin:0 0 8px;text-wrap:balance}
+.card p{margin:0 0 12px}
+.card .big{font-size:44px;color:#ffd75a;line-height:1.1;text-shadow:0 2px 0 #3a1c04}
+.card h2{color:#ffe9a8;text-shadow:0 2px 0 #0a0f24}
+.card .btns{display:grid;gap:8px;margin-top:6px}
+.card .note{font-size:13px;color:#b8c0e0}
+.card .btns button,.mi{position:relative;background:none;box-shadow:none;border-radius:6px;color:#f4f0e2;font-weight:700;font-size:19px;width:100%;padding:0 34px}
+.card .btns .go,.mi.main1{color:#ffd75a}
+.card .btns button::before,.mi::before{content:"▶" / "";position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:14px;color:#ffd75a;opacity:0}
+.card .btns button:is(:hover,:focus)::before,.mi:not(:disabled):is(:hover,:focus)::before{opacity:1;animation:blink .8s steps(2) infinite}
+.card .btns button:is(:hover,:focus),.mi:not(:disabled):is(:hover,:focus){background:rgba(255,255,255,.08);outline:none}
+.mi:disabled{color:#7d86a8;opacity:1}
+.menu:not(:hover):not(:focus-within) .mi:first-child::before{opacity:1;animation:blink .8s steps(2) infinite}
+@keyframes blink{50%{opacity:.2}}
+.go{background:linear-gradient(var(--red),var(--red2));color:#fff;font-weight:700;font-size:18px;width:100%;box-shadow:0 3px 0 rgba(0,0,0,.3)}
+.alt{background:var(--parch2);color:var(--ink);font-weight:700;width:100%}
+.toast{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(18,12,7,.9);color:var(--light);padding:8px 14px;border-radius:999px;font-size:14px;font-weight:700;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .2s}
+.toast.on{opacity:1}
+.side{display:grid;gap:10px;align-content:start}
+.ctrl{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
+.ctrl .go{width:auto}
+.ghost{background:var(--wood3);color:var(--light);font-weight:700}
+.panel{background:var(--parch);color:var(--ink);border-radius:16px;padding:12px;box-shadow:0 4px 0 #b59a6a}
+.panel h2{font-size:22px;margin:0}
+.panel .sub{margin:0 0 8px;font-size:13px;color:var(--soft)}
+.grp{font-size:13px;font-weight:700;color:var(--soft);margin:10px 2px 4px}
+.items{display:grid;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:900px){.items{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.items{grid-template-columns:minmax(0,1fr)}}
+.it{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:8px;text-align:left;background:var(--parch2);color:var(--ink);padding:6px 10px;border:2px solid transparent;min-height:54px}
+.it.sel{border-color:var(--accent);background:#fff6df;box-shadow:0 2px 0 rgba(0,0,0,.15)}
+.it.poor .pr{color:#a33}
+.it canvas{width:40px;height:40px}
+.it b{display:block;font-size:15px;line-height:1.25}
+.it small{display:block;font-size:13px;color:var(--soft);line-height:1.3}
+.it .pr{font-family:"Noto Serif TC",serif;font-weight:700;font-size:18px;white-space:nowrap;color:#8a5a00}
+.it .lv{font-size:13px;color:var(--accent);font-weight:700}
+.it kbd{font:700 11px/1 "Noto Sans TC",sans-serif;color:var(--soft);border:1px solid #c9b48a;border-radius:4px;padding:1px 4px;margin-left:4px}
+.foes{display:flex;flex-wrap:wrap;gap:6px}
+.foe{display:flex;align-items:center;gap:6px;background:var(--parch2);border-radius:10px;padding:4px 10px 4px 4px;font-size:13px;font-weight:700}
+.foe canvas{width:36px;height:36px}
+.hint{font-size:13px;color:var(--muted);margin:0}
+.rec{font-size:13px;color:var(--muted);margin:0}
+
+body.athome .hud,body.athome .main{display:none}
+.home{display:grid;gap:16px}
+.home[hidden]{display:none}
+.title{min-height:calc(100svh - 40px);display:grid;place-items:center;align-content:center;gap:18px;text-align:center;border-radius:20px;padding:28px 16px;background:radial-gradient(90% 60% at 50% 100%,#3a5a2a,transparent 70%),linear-gradient(#0b1030,#1b2350 55%,#2a2c40);position:relative;overflow:hidden;box-shadow:0 6px 0 #120c07}
+.title .stars{position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(1.5px 1.5px at 12% 18%,#fff,transparent),radial-gradient(1px 1px at 28% 8%,#fff,transparent),radial-gradient(1.5px 1.5px at 47% 22%,#ffe9a8,transparent),radial-gradient(1px 1px at 66% 12%,#fff,transparent),radial-gradient(1.5px 1.5px at 84% 26%,#fff,transparent),radial-gradient(1px 1px at 92% 6%,#ffe9a8,transparent),radial-gradient(1px 1px at 6% 40%,#fff,transparent),radial-gradient(1px 1px at 74% 38%,#fff,transparent)}
+.title .sub1{margin:0;color:#c8d0f0;letter-spacing:.5em;font-size:14px;font-weight:700;position:relative}
+.title h1{font-size:clamp(52px,11vw,104px);line-height:1;margin:0;letter-spacing:.12em;position:relative}
+.title canvas{width:min(92%,520px);height:auto;position:relative}
+.menu{width:min(100%,340px);padding:10px;display:grid;gap:4px;position:relative}
+.menu .mi{text-align:left;font-size:21px}
+.blinkline{margin:0;color:#ffe9a8;font-weight:700;letter-spacing:.3em;animation:blink 1.6s steps(2) infinite;position:relative}
+.title .rec{color:#9aa4cc;position:relative}
+.selhead{display:flex;align-items:center;gap:12px;padding:10px 14px}
+.selhead h2{font-size:28px;margin:0;margin-right:auto}
+.selhead .mi{width:auto;font-size:17px}
+.chapters{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.chap{padding:18px;display:grid;gap:14px;align-content:start}
+.chap.locked{filter:saturate(.35) brightness(.8)}
+.chap header{display:flex;align-items:center;gap:12px}
+.chap header canvas{width:64px;height:64px;border-radius:8px;flex:none;border:2px solid #ece4c8}
+.chap h2{font-size:26px;line-height:1.15;margin:0;color:#ffe9a8}
+.chap .tag{font-size:14px;color:#b8c0e0;margin:2px 0 0}
+.lvls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.lvl{border-radius:6px;background:#0a1030;border:2px solid #4a5c9c;padding:10px 4px;text-align:center;font-weight:900;font-size:16px;color:#e8ecff;white-space:nowrap}
+.lvl.done{background:linear-gradient(#5a4210,#2e2006);border-color:#f2c24a;color:#ffe08a}
+.lvl.boss{border-color:#e0503c;color:#ffb0a0}
+.lvl.boss.done{color:#ffe08a}
+.locked .lvl{color:#7d86a8}
+.lockmsg{display:flex;align-items:center;justify-content:center;gap:8px;margin:0;font-weight:700;color:#c8d0f0}
+.lockmsg svg{flex:none}
+.chap .mi{text-align:center;font-size:21px;border:2px solid #ece4c8;min-height:54px;display:flex;align-items:center;justify-content:center;gap:8px;background:rgba(255,255,255,.04)}
+.chap .mi:disabled{border-color:#5a6390}
+.chap .mi svg rect{fill:#7d86a8}.chap .mi svg path{stroke:#7d86a8}
+.howto{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));margin:0;padding:0;list-style:none}
+.howto li{padding:12px 14px;font-size:15px}
+.howto b{color:#ffd75a}
+/* RPG windows for the in-game UI */
+.hud,.panel{background:linear-gradient(#22346e,#121c44 70%,#0c1330);color:#f4f0e2;border:3px solid #ece4c8;border-radius:10px;box-shadow:0 0 0 3px #0a0f24,inset 0 0 0 2px #3a4f94,0 10px 24px rgba(0,0,0,.4)}
+.hud{padding:10px 14px}
+.panel{padding:12px 12px 14px}
+.panel h2{color:#ffe9a8;text-shadow:0 2px 0 #0a0f24}
+.panel h2::before{content:"◆ ";color:#ffd75a;font-size:.7em;vertical-align:.15em}
+.panel .sub,.grp{color:#b8c0e0}
+.grp{border-bottom:1px solid #3a4f94;padding-bottom:2px}
+.stat small,.hp small,.tracklab{color:#b8c0e0}
+.chip{background:#0a1030;border:2px solid #ffd75a;color:#ffe9a8;border-radius:6px}
+body.ch2 .chip{border-color:#7fb0ff;color:#cfe0ff}
+.meter{background:#0a1030;border:2px solid #ece4c8;border-radius:4px;height:14px}
+.meter i{border-radius:0;background:linear-gradient(#8ee060,#4a9a2a)}
+.ghost{background:linear-gradient(#22346e,#121c44);color:#f4f0e2;border:2px solid #ece4c8;border-radius:8px;box-shadow:0 0 0 2px #0a0f24}
+.ctrl .go{white-space:nowrap;background:linear-gradient(#3a2a08,#1e1404);color:#ffd75a;border:2px solid #ffd75a;border-radius:8px;box-shadow:0 0 0 2px #0a0f24;letter-spacing:.1em}
+.ctrl .go:not(:disabled)::before{content:"▶ " / "";animation:blink .8s steps(2) infinite}
+.ctrl .go:disabled{color:#b8c0e0;border-color:#5a6390;background:#121c44;opacity:1}
+.timeline{background:#0a1030;border:2px solid #ece4c8;border-radius:6px;box-shadow:0 0 0 2px #0a0f24}
+.timeline span{color:#f4f0e2;text-shadow:0 1px 0 #000}
+.it{background:#0a1030;color:#f4f0e2;border:2px solid #4a5c9c;border-radius:6px}
+.it:not(:disabled):hover{border-color:#ece4c8}
+.it.sel{border-color:#ffd75a;background:#2a2a10;box-shadow:0 0 0 2px #0a0f24,0 0 10px rgba(255,215,90,.35)}
+.it small{color:#b8c0e0}
+.it .pr{color:#ffd75a}
+.it.poor .pr{color:#ff8a7a}
+.it .lv{color:#7fd0ff}
+.it kbd{color:#b8c0e0;border-color:#5a6390}
+.it:disabled{opacity:.55}
+.foe{background:#0a1030;border:2px solid #4a5c9c;border-radius:6px;color:#f4f0e2}
+.toast{background:linear-gradient(#22346e,#0c1330);border:2px solid #ece4c8;border-radius:6px;color:#f4f0e2}
+.hint,.rec{color:#b8c0e0}
+.boardwrap{border-radius:10px;box-shadow:0 0 0 3px #ece4c8,0 0 0 6px #0a0f24,0 0 0 8px #3a4f94,0 14px 30px rgba(0,0,0,.45)}
+@media(prefers-reduced-motion:reduce){.meter i,.toast,button{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="home" id="home" hidden></section>
+  <div class="hud">
+    <div class="hudrow">
+      <div class="brand"><h1 class="gild">攻守城堡</h1><span class="chip" id="chip">第一章 草原守衛</span></div>
+      <button class="ghost" id="bHome">首頁</button><button class="ghost" data-au="mus">音樂：開</button><button class="ghost" data-au="sfx">音效：開</button>
+      <div class="stat"><small>關卡</small><span class="num" id="sLv">1</span><small>/ 20</small></div>
+      <div class="stat"><small>金幣</small><span class="num" id="sGold" style="color:var(--gold)">200</span></div>
+      <div class="hp"><small id="sHpT">主屋 HP 500 / 500</small><div class="meter"><i id="sHp" style="width:100%"></i></div></div>
+    </div>
+    <div class="track" id="track" aria-label="關卡進度"></div>
+    <div class="tracklab"><span>第一章 1–10 草原</span><span id="cpLab">第 10 關破關 = 記錄點</span><span>第二章 11–20 騎兵來襲</span></div>
+  </div>
+  <div class="main">
+    <div class="boardcol">
+      <div class="timeline" id="tl"><div class="fill" id="tlFill"></div><span id="tlText"></span></div>
+      <div class="boardwrap" id="bw">
+        <canvas id="cv"></canvas>
+        <div class="ov" id="ov"><div class="card" id="card"></div></div>
+        <div class="toast" id="toast" role="status"></div>
+      </div>
+    </div>
+    <div class="side">
+      <div class="ctrl">
+        <button class="go" id="bStart">開始防禦</button>
+        <button class="ghost" id="bSpeed" aria-label="遊戲速度">1×</button>
+        <button class="ghost" id="bPause">暫停</button>
+      </div>
+      <div class="panel">
+        <h2>本關敵人</h2>
+        <p class="sub" id="foeNote"></p>
+        <div class="foes" id="foes"></div>
+      </div>
+      <div class="panel">
+        <h2>軍需商店</h2>
+        <p class="sub" id="shopNote"></p>
+        <div id="items"></div>
+      </div>
+      <p class="hint">快捷鍵：1–9 選物品、0 收回、空白鍵開始、P 暫停。收回物件會退錢，受損的依剩餘耐久比例退。敵人會繞路，繞不過就拆牆。</p>
+      <p class="rec" id="rec"></p>
+    </div>
+  </div>
+</div>
+<script>
+{
+const N = 12, HOUSE = [[5,5],[6,5],[5,6],[6,6]];
+const ITEMS = {
+  wood:{name:'木牆',price:20,kind:'wall',hp:100,desc:'HP 100（第二章 200）',grp:'防禦牆'},
+  stone:{name:'石牆',price:60,kind:'wall',hp:300,desc:'HP 300（第二章 600）',grp:'防禦牆'},
+  iron:{name:'鐵牆',price:120,kind:'wall',hp:700,desc:'HP 700（第二章 1400）',grp:'防禦牆'},
+  spike:{name:'尖刺陷阱',price:40,kind:'trap',uses:3,dmg:30,desc:'30 傷害，可踩 3 次',grp:'陷阱與塔'},
+  arrow:{name:'箭塔',price:100,kind:'tower',hp:200,range:4,dmg:5,rate:.5,desc:'每秒 10，射程 4',grp:'陷阱與塔'},
+  cata:{name:'投石機',price:180,kind:'tower',hp:250,range:6,dmg:25,rate:3,splash:1.3,desc:'範圍 25／3 秒，射程 6',grp:'陷阱與塔'},
+  reinforce:{name:'加固',price:80,kind:'up',desc:'最大 HP +200',grp:'主屋升級'},
+  shield:{name:'護盾符文',price:150,kind:'up',max:2,desc:'受到傷害 -15%',grp:'主屋升級'},
+  repair:{name:'修理工',price:120,kind:'up',desc:'每秒回復 3 HP',grp:'主屋升級'}
+};
+const ORDER = ['wood','stone','iron','spike','arrow','cata','reinforce','shield','repair'];
+const EN = {
+  goblin:{name:'哥布林',hp:40,atk:5,spd:1.5,r:.26,c:'#6fbf3b'},
+  sword:{name:'劍士',hp:100,atk:10,spd:1,r:.3,c:'#4a78c8'},
+  archer:{name:'弓箭手',hp:60,atk:8,spd:1,r:.28,c:'#9b6a3a',range:3},
+  shield:{name:'盾兵',hp:250,atk:8,spd:.6,r:.34,c:'#8a8f99',resist:.5},
+  bomber:{name:'炸彈兵',hp:50,atk:120,spd:1.2,r:.28,c:'#333',bomb:true},
+  ram:{name:'攻城槌',hp:600,atk:50,spd:.4,r:.42,c:'#7a4b24',wallX:2,cd:3},
+  boss:{name:'魔王',hp:3000,atk:80,spd:.5,r:.55,c:'#6b2f8f',cd:3,fixed:true,summon:'goblin'},
+  lcav:{name:'輕騎兵',hp:40,atk:5,spd:1.65,r:.3,cav:'light'},
+  lance:{name:'長槍騎兵',hp:100,atk:10,spd:1.1,r:.34,cav:'lance'},
+  harch:{name:'弓騎兵',hp:60,atk:8,spd:1.1,r:.32,cav:'bow',range:3},
+  heavy:{name:'重甲騎兵',hp:250,atk:8,spd:.65,r:.38,cav:'heavy',resist:.5},
+  powder:{name:'火藥騎兵',hp:50,atk:120,spd:1.3,r:.32,cav:'powder',bomb:true},
+  chariot:{name:'攻城戰車',hp:600,atk:50,spd:.45,r:.44,cav:'chariot',wallX:2,cd:4},
+  centaur:{name:'半人馬王',hp:6000,atk:160,spd:.55,r:.62,cav:'centaur',cd:3,fixed:true,summon:'lcav'}
+};
+const CAVMAP = {goblin:'lcav',sword:'lance',archer:'harch',shield:'heavy',bomber:'powder',ram:'chariot'};
+const LV1 = [
+  {d:60,w:3,m:1,s:1,b:2,pool:{goblin:3,sword:2}},
+  {d:60,w:4,m:1.1,s:1,b:3,pool:{goblin:3,sword:2}},
+  {d:75,w:4,m:1.2,s:1,b:3,pool:{goblin:3,sword:2,archer:2}},
+  {d:90,w:5,m:1.3,s:2,b:3,pool:{goblin:3,sword:2,archer:1,shield:1}},
+  {d:90,w:5,m:1.4,s:2,b:3,pool:{goblin:3,sword:2,archer:1,shield:1,bomber:1}},
+  {d:105,w:6,m:1.5,s:2,b:3,pool:{goblin:3,sword:2,archer:2,shield:1,bomber:1}},
+  {d:120,w:6,m:1.6,s:3,b:3,pool:{goblin:3,sword:2,archer:2,shield:1,bomber:1,ram:.5}},
+  {d:135,w:7,m:1.7,s:3,b:3,pool:{goblin:2,sword:2,archer:2,shield:1,bomber:2,ram:1}},
+  {d:150,w:8,m:1.8,s:4,b:3,pool:{goblin:3,sword:2,archer:2,shield:1,bomber:1,ram:.7}},
+  {d:180,w:8,m:1.9,s:4,b:3,pool:{goblin:3,sword:2,archer:2,shield:1,bomber:1,ram:.7},boss:'boss'}
+];
+/* chapter 2 mirrors chapter 1: same clocks and waves, cavalry in place of foot troops, stats x2 */
+const DIFF2 = 2, PAY2 = 1.5;
+const LEVELS = LV1.concat(LV1.map(L => ({d:L.d, w:L.w, s:L.s, b:L.b, m:L.m * DIFF2, boss:L.boss ? 'centaur' : null,
+  pool:Object.fromEntries(Object.entries(L.pool).map(([k, w]) => [CAVMAP[k], w]))})));
+const LVL = lv => LEVELS[lv - 1];
+const pay1 = lv => lv === 1 ? 100 : 150 + 100 * (lv - 2);
+const reward = lv => lv <= 10 ? pay1(lv) : Math.round(pay1(lv - 10) * PAY2);
+const HPX = () => chOf(S.level) === 2 ? 2 : 1;
+const imax = t => ITEMS[t].hp * HPX();
+const refund = b => { const I = ITEMS[b.type]; return Math.round(I.price * Math.min(1, I.kind === 'trap' ? b.uses / I.uses : b.hp / imax(b.type))); };
+const chOf = lv => lv > 10 ? 2 : 1;
+const $ = id => document.getElementById(id);
+const cv = $('cv');
+let ctx = cv.getContext('2d');
+
+let S, tool = 'arrow', speed = 1, paused = false, hover = null, seed = 1;
+const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const fresh = () => ({level:1,gold:200,phase:'title',grid:{},up:{reinforce:0,shield:0,repair:0},hp:500,t:0,enemies:[],shots:[],fx:[],queue:[],D:null,waves:[]});
+const key = (x, y) => x + ',' + y;
+const isHouse = (x, y) => x >= 5 && x <= 6 && y >= 5 && y <= 6;
+const inB = (x, y) => x >= 0 && y >= 0 && x < N && y < N;
+const maxHp = () => (chOf(S.level) === 2 ? 1000 : 500) + 200 * S.up.reinforce;
+const homeName = () => chOf(S.level) === 2 ? '城堡' : '主屋';
+
+/* ---------- saves: best record + checkpoint (account db when available, this browser as backup) ---------- */
+let best = {level:0,secs:0,runs:0,wins:0,cleared:0};
+const LS = {get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }};
+best = Object.assign(best, LS.get('castleBest') || {});
+const saveBest = () => LS.set('castleBest', best);
+let CP = LS.get('castleCP'), cpDoc = null;
+const packGrid = () => Object.values(S.grid).map(b => ({type:b.type,x:b.x,y:b.y,hp:b.hp,uses:b.uses ?? null}));
+function saveCheckpoint() {
+  CP = {ts: Date.now(), gold: S.gold, up: {...S.up}, grid: packGrid()};
+  LS.set('castleCP', CP);
+  if (cpDoc) cpDoc.set(CP).catch(() => {});
+}
+(async () => {
+  try {
+    const use = window.claude && window.claude.use;
+    if (!use) return;
+    const [db, user] = await Promise.all([use('db'), use('user')]);
+    if (!db || !user) return;
+    const id = await user.id();
+    if (!id) return;
+    cpDoc = db.doc('data/users/' + id + '/checkpoint');
+    const snap = await cpDoc.get();
+    const remote = snap.exists ? snap.data() : null;
+    if (remote && (!CP || remote.ts > CP.ts)) { CP = JSON.parse(JSON.stringify(remote)); LS.set('castleCP', CP); if (S && S.phase === 'title') renderHome(); else if (S) ui(); }
+    else if (CP && (!remote || CP.ts > remote.ts)) cpDoc.set(CP).catch(() => {});
+  } catch (e) {}
+})();
+
+/* ---------- path field ---------- */
+function enterCost(x, y) {
+  if (isHouse(x, y)) return 1;
+  const b = S.grid[key(x, y)];
+  if (b && ITEMS[b.type].kind !== 'trap') return 1 + b.hp / 10;
+  return 1;
+}
+function field() {
+  const D = new Array(N * N).fill(Infinity), done = new Array(N * N).fill(false);
+  HOUSE.forEach(([x, y]) => D[y * N + x] = 0);
+  for (;;) {
+    let bi = -1, bv = Infinity;
+    for (let i = 0; i < N * N; i++) if (!done[i] && D[i] < bv) { bv = D[i]; bi = i; }
+    if (bi < 0) break;
+    done[bi] = true;
+    const x = bi % N, y = (bi - x) / N, c = bv + enterCost(x, y);
+    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (inB(nx, ny) && !isHouse(nx, ny) && c < D[ny * N + nx]) D[ny * N + nx] = c;
+    }
+  }
+  S.D = D;
+}
+const dAt = (x, y) => S.D[y * N + x];
+
+/* ---------- level setup ---------- */
+function buildQueue() {
+  const L = LVL(S.level), q = [], sides = ['left','right','top','bottom'].slice(0, L.s);
+  const pool = Object.entries(L.pool), tot = pool.reduce((a, [, w]) => a + w, 0);
+  const pick = () => { let r = rnd() * tot; for (const [k, w] of pool) { if ((r -= w) <= 0) return k; } return pool[0][0]; };
+  S.waves = [];
+  for (let i = 0; i < L.w; i++) {
+    const wt = 2 + i * (L.d - 14) / Math.max(1, L.w - 1);
+    S.waves.push(wt);
+    const n = L.b + Math.floor(i / 3);
+    for (let j = 0; j < n; j++) q.push({t: wt + j * 2, type: pick(), side: sides[(i + j) % sides.length]});
+  }
+  if (L.boss) q.push({t: 60, type: L.boss, side: 'left'});
+  q.sort((a, b) => a.t - b.t);
+  S.queue = q;
+}
+function spawn(type, side, at, mo) {
+  const B = EN[type], m = mo || (B.fixed ? 1 : LVL(S.level).m);
+  let cx, cy;
+  if (at) { cx = at[0]; cy = at[1]; }
+  else {
+    const k = 1 + Math.floor(rnd() * (N - 2));
+    if (side === 'left') { cx = -1; cy = k; } else if (side === 'right') { cx = N; cy = k; }
+    else if (side === 'top') { cx = k; cy = -1; } else { cx = k; cy = N; }
+  }
+  const hp = Math.round(B.hp * m);
+  if (B.fixed) AU.sfx('boss');
+  S.enemies.push({type, cx, cy, x: cx + .5, y: cy + .5, hp, max: hp, atk: B.atk * m, spd: B.spd, cd: 0, next: null, sum: 10, face: cx > 5 ? -1 : 1, anim: rnd() * 6});
+}
+
+/* ---------- audio: synthesized music + sound effects ---------- */
+const AU = (() => {
+  const st = Object.assign({mus: true, sfx: true}, LS.get('castleAudio') || {});
+  let ac = null, master, musBus, sfxBus, noiseBuf, timer = 0;
+  let cur = null, want = null, stepI = 0, nextT = 0, holdUntil = 0;
+  const lastAt = {};
+  const NN = {C:0,'C#':1,Db:1,D:2,'D#':3,Eb:3,E:4,F:5,'F#':6,Gb:6,G:7,'G#':8,Ab:8,A:9,'A#':10,Bb:10,B:11};
+  const f = n => { if (!n) return 0; const m = /^([A-G][#b]?)(\d)$/.exec(n); return 440 * Math.pow(2, (NN[m[1]] + 12 * (+m[2] + 1) - 69) / 12); };
+  const sp = s => s.trim().split(/\s+/).map(x => x === '-' ? null : x);
+  /* cheerful, cute loop in C major (8 bars of eighth notes) */
+  /* bouncy, music-box style loop in C major: swung eighths, high register, sparkle arpeggios */
+  const CUTE = {dt: 60 / 152 / 2, swing: .2, mel: sp(`
+    G5 - E5 G5 C6 - G5 -     A5 - F5 A5 C6 - A5 -     G5 A5 G5 E5 C5 - E5 -    D5 E5 F5 E5 D5 - - -
+    G5 - E5 G5 C6 - D6 -     E6 D6 C6 A5 C6 - A5 -    G5 A5 G5 F5 E5 F5 D5 -   C5 E5 G5 E5 C6 - - -`),
+    bass: sp('C F C G C F G C')};
+  const CHORD = {C: ['C', 'E', 'G'], F: ['F', 'A', 'C'], G: ['G', 'B', 'D']};
+  /* "Flight of the Bumblebee" (Rimsky-Korsakov, public domain): chromatic 16ths in A minor */
+  const BEE = {dt: .085, mel: sp(`
+    E5 D#5 D5 C#5 D5 C#5 C5 B4   C5 B4 A#4 A4 G#4 G4 F#4 F4   E4 F4 E4 D#4 E4 F4 E4 D#4   E4 F4 F#4 G4 G#4 A4 A#4 B4
+    C5 C#5 C5 B4 C5 C#5 D5 D#5   E5 F5 E5 D#5 E5 F5 E5 D#5   E5 D#5 D5 C#5 D5 C#5 C5 B4   A4 G#4 A4 B4 C5 B4 A4 G#4`),
+    bass: sp('A A A E A A A E')};
+  function tone(fr, t, dur, type, vol, bus, slideTo) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(fr, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .006);
+    g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+    o.connect(g); g.connect(bus); o.start(t); o.stop(t + dur + .02);
+  }
+  function noise(t, dur, vol, bus, hp, lp) {
+    const s = ac.createBufferSource(), g = ac.createGain(), fl = ac.createBiquadFilter();
+    s.buffer = noiseBuf; fl.type = hp ? 'highpass' : 'lowpass'; fl.frequency.value = hp || lp || 1000;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+    s.connect(fl); fl.connect(g); g.connect(bus); s.start(t); s.stop(t + dur + .02);
+  }
+  function playStep(tr, i, t) {
+    const T = tr === 'cute' ? CUTE : BEE, n = T.mel[i % T.mel.length];
+    if (tr === 'cute') {
+      const slot = i % 8, root = T.bass[Math.floor(i / 8) % T.bass.length], ch = CHORD[root];
+      if (n) {
+        tone(f(n) * .97, t, T.dt * .75, 'square', .035, musBus, f(n));     // little upward "scoop"
+        tone(f(n) * 2, t, T.dt * 2.2, 'sine', .035, musBus);              // music-box bell an octave up
+      }
+      tone(f(ch[[0, 1, 2, 1][slot % 4]] + '6'), t, T.dt * 1.4, 'sine', .014, musBus);  // twinkly arpeggio
+      if (slot === 0) tone(f(root + '3'), t, T.dt * .6, 'triangle', .15, musBus);
+      if (slot === 4) tone(f(ch[2] + '3'), t, T.dt * .6, 'triangle', .13, musBus);
+      if (slot === 3 || slot === 7) tone(f(root + '4'), t, T.dt * .35, 'triangle', .08, musBus, f(root + '5'));  // "boing"
+      if (slot === 2 || slot === 6) tone(900, t, .05, 'sine', .07, musBus, 500);                             // woodblock pop
+      if (slot % 2 === 1) noise(t, .025, .012, musBus, 9000);
+    } else {
+      const slot = i % 8, root = T.bass[Math.floor(i / 8) % T.bass.length];
+      if (n) { tone(f(n), t, T.dt * 1.1, 'sawtooth', .035, musBus); tone(f(n) / 2, t, T.dt, 'square', .02, musBus); }
+      if (slot % 2 === 0) tone(f(root + (slot % 4 ? '3' : '2')), t, T.dt * 1.3, 'triangle', .15, musBus);
+      if (slot === 4) noise(t, .08, .06, musBus, 1500);
+      if (slot === 0) tone(120, t, .1, 'sine', .22, musBus, 45);
+    }
+  }
+  function tick() {
+    if (!ac) return;
+    const now = ac.currentTime, w = st.mus && now >= holdUntil ? want : null;
+    if (w !== cur) { cur = w; stepI = 0; nextT = Math.max(now + .05, holdUntil); }
+    if (!cur) return;
+    const T = cur === 'cute' ? CUTE : BEE;
+    while (nextT < now + .15) { playStep(cur, stepI, nextT + (T.swing && stepI % 2 ? T.dt * T.swing : 0)); stepI++; nextT += T.dt; }
+  }
+  function init() {
+    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    ac = new C(); master = ac.createGain(); master.gain.value = .8; master.connect(ac.destination);
+    musBus = ac.createGain(); musBus.gain.value = .9; musBus.connect(master);
+    sfxBus = ac.createGain(); sfxBus.gain.value = 1; sfxBus.connect(master);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    timer = setInterval(tick, 25);
+  }
+  const SFX = {
+    click: [.05, t => tone(880, t, .05, 'square', .05, sfxBus)],
+    place: [.04, t => { tone(520, t, .07, 'square', .07, sfxBus, 780); noise(t, .05, .05, sfxBus, 0, 900); }],
+    buy:   [.05, t => { tone(f('B5'), t, .08, 'square', .06, sfxBus); tone(f('E6'), t + .07, .22, 'square', .06, sfxBus); }],
+    coin:  [.05, t => { tone(f('E6'), t, .06, 'square', .05, sfxBus); tone(f('B5'), t + .06, .16, 'square', .05, sfxBus); }],
+    deny:  [.15, t => { tone(160, t, .12, 'square', .07, sfxBus); tone(130, t + .1, .16, 'square', .07, sfxBus); }],
+    start: [.2, t => ['C5','E5','G5','C6'].forEach((n, i) => tone(f(n), t + i * .08, .18, 'square', .06, sfxBus))],
+    arrow: [.07, t => noise(t, .06, .05, sfxBus, 3000)],
+    cata:  [.15, t => tone(220, t, .2, 'triangle', .14, sfxBus, 80)],
+    boom:  [.09, t => { noise(t, .35, .22, sfxBus, 0, 700); tone(90, t, .3, 'sine', .25, sfxBus, 35); }],
+    hit:   [.18, t => { tone(110, t, .14, 'square', .09, sfxBus, 60); noise(t, .08, .08, sfxBus, 0, 1200); }],
+    die:   [.05, t => tone(700, t, .1, 'square', .045, sfxBus, 1300)],
+    trap:  [.08, t => tone(1200, t, .05, 'triangle', .07, sfxBus, 500)],
+    boss:  [1, t => { tone(70, t, .9, 'sawtooth', .16, sfxBus, 45); tone(105, t, .9, 'sawtooth', .1, sfxBus, 60); }],
+    clear: [1, t => ['C5','E5','G5','C6','G5','C6'].forEach((n, i) => tone(f(n), t + i * .11, i === 5 ? .5 : .14, 'square', .07, sfxBus))],
+    win:   [1, t => ['G4','C5','E5','G5','E5','G5','C6'].forEach((n, i) => tone(f(n), t + i * .13, i === 6 ? .9 : .16, 'square', .08, sfxBus))],
+    lose:  [1, t => ['G4','F#4','F4','E4'].forEach((n, i) => tone(f(n), t + i * .28, i === 3 ? .9 : .3, 'triangle', .14, sfxBus))]
+  };
+  function sfx(name) {
+    if (!ac || !st.sfx) return;
+    const [gap, fn] = SFX[name], now = ac.currentTime;
+    if (lastAt[name] && now - lastAt[name] < gap) return;
+    lastAt[name] = now; fn(now + .01);
+  }
+  /* jingles silence the music for a moment, then it comes back */
+  function jingle(name, sec) { sfx(name); if (ac) { holdUntil = ac.currentTime + sec; cur = null; } }
+  function setWant(w) { want = w; }
+  /* stop scheduling while the tab is hidden, so the music never stutters in the background */
+  document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) { ac.suspend(); cur = null; } else ac.resume(); });
+  function toggle(k) { st[k] = !st[k]; LS.set('castleAudio', st); if (k === 'mus' && !st.mus) cur = null; init(); }
+  return {init, sfx, jingle, setWant, toggle, get st() { return st; }, get playing() { return cur; }};
+})();
+let beeOn = false;
+function musicFor() {
+  if (!S || S.phase === 'title' || S.phase === 'build' || S.phase === 'cleared') { beeOn = false; return 'cute'; }
+  if (S.phase === 'defend') {
+    const r = S.hp / maxHp();
+    if (r < .3) beeOn = true; else if (r > .45) beeOn = false;
+    return beeOn ? 'bee' : 'cute';
+  }
+  return null;
+}
+function audioUi() {
+  const m = AU.st.mus, s = AU.st.sfx;
+  document.querySelectorAll('[data-au="mus"]').forEach(b => { b.textContent = `音樂：${m ? '開' : '關'}`; b.setAttribute('aria-pressed', m); });
+  document.querySelectorAll('[data-au="sfx"]').forEach(b => { b.textContent = `音效：${s ? '開' : '關'}`; b.setAttribute('aria-pressed', s); });
+}
+['pointerdown', 'touchend', 'click'].forEach(e => document.addEventListener(e, () => AU.init(), true));
+document.addEventListener('keydown', () => AU.init(), true);
+document.addEventListener('click', ev => {
+  const b = ev.target.closest && ev.target.closest('button[data-au]');
+  if (b) { AU.toggle(b.dataset.au); audioUi(); AU.sfx('click'); return; }
+  if (ev.target.closest && ev.target.closest('.mi,.card button,.ghost')) AU.sfx('click');
+}, true);
+
+/* ---------- combat ---------- */
+function hurtHouse(v) {
+  S.hp -= v * (1 - .15 * S.up.shield);
+  S.fx.push({x: 6, y: 6, life: .25, kind: 'hit'}); AU.sfx('hit');
+}
+function hurtB(b, v, k) {
+  b.hp -= v;
+  if (b.hp <= 0) { delete S.grid[k]; S.fx.push({x: b.x + .5, y: b.y + .5, life: .5, kind: 'boom'}); AU.sfx('boom'); field(); }
+}
+function hurtE(e, v, ranged) {
+  if (ranged && EN[e.type].resist) v *= EN[e.type].resist;
+  const was = e.hp; e.hp -= v;
+  if (was > 0 && e.hp <= 0) AU.sfx('die');
+}
+function nearestHouseDist(x, y) {
+  let d = Infinity;
+  HOUSE.forEach(([hx, hy]) => d = Math.min(d, Math.hypot(hx + .5 - x, hy + .5 - y)));
+  return d;
+}
+function stepEnemy(e, dt) {
+  const B = EN[e.type];
+  e.cd -= dt;
+  if (B.summon) {
+    e.sum -= dt;
+    if (e.sum <= 0) { e.sum = 10; for (let i = 0; i < 4; i++) spawn(B.summon, null, [Math.max(0, Math.min(N - 1, e.cx)), Math.max(0, Math.min(N - 1, e.cy))], chOf(S.level) === 2 ? 2 : 0); }
+  }
+  if (B.range) {
+    let tgt = null, td = Infinity;
+    for (const k in S.grid) {
+      const b = S.grid[k];
+      if (ITEMS[b.type].kind !== 'tower') continue;
+      const d = Math.hypot(b.x + .5 - e.x, b.y + .5 - e.y);
+      if (d <= B.range && d < td) { td = d; tgt = k; }
+    }
+    const hd = nearestHouseDist(e.x, e.y);
+    if (tgt || hd <= B.range) {
+      if (e.cd <= 0) {
+        e.cd = 1;
+        const tx = tgt ? S.grid[tgt].x + .5 : 6, ty = tgt ? S.grid[tgt].y + .5 : 6;
+        e.face = tx >= e.x ? 1 : -1;
+        S.shots.push({x: e.x, y: e.y, tx, ty, t: 0, dur: .35, kind: 'enemyArrow', hit: () => {
+          if (tgt) { if (S.grid[tgt]) hurtB(S.grid[tgt], e.atk, tgt); } else hurtHouse(e.atk);
+        }});
+      }
+      return;
+    }
+  }
+  if (!e.next) {
+    let bestN = null, bv = Infinity;
+    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nx = e.cx + dx, ny = e.cy + dy;
+      if (!inB(nx, ny)) continue;
+      const v = enterCost(nx, ny) + dAt(nx, ny) + rnd() * .01;
+      if (v < bv) { bv = v; bestN = [nx, ny]; }
+    }
+    e.next = bestN;
+  }
+  const [nx, ny] = e.next, k = key(nx, ny), b = S.grid[k];
+  const blocked = isHouse(nx, ny) || (b && ITEMS[b.type].kind !== 'trap');
+  if (blocked) {
+    if (nx !== e.cx) e.face = nx > e.cx ? 1 : -1;
+    if (e.cd > 0) return;
+    e.cd = B.cd || 1;
+    if (B.bomb) {
+      e.hp = 0;
+      S.fx.push({x: nx + .5, y: ny + .5, life: .6, kind: 'boom'}); AU.sfx('boom');
+      if (isHouse(nx, ny)) hurtHouse(e.atk); else hurtB(b, e.atk * (ITEMS[b.type].kind === 'wall' ? 2 : 1), k);
+      return;
+    }
+    if (isHouse(nx, ny)) hurtHouse(e.atk);
+    else hurtB(b, e.atk * (B.wallX && ITEMS[b.type].kind === 'wall' ? B.wallX : 1), k);
+    e.lunge = .15;
+    if (!S.grid[k] && !isHouse(nx, ny)) e.next = null;
+    return;
+  }
+  const tx = nx + .5, ty = ny + .5, dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy), mv = B.spd * dt;
+  if (Math.abs(dx) > .01) e.face = dx > 0 ? 1 : -1;
+  e.anim += dt * B.spd * 9;
+  if (d <= mv) {
+    e.x = tx; e.y = ty; e.cx = nx; e.cy = ny; e.next = null;
+    const tr = S.grid[k];
+    if (tr && tr.type === 'spike') {
+      hurtE(e, ITEMS.spike.dmg, false);
+      tr.uses--;
+      S.fx.push({x: tx, y: ty, life: .3, kind: 'spark'}); AU.sfx('trap');
+      if (tr.uses <= 0) { delete S.grid[k]; field(); }
+    }
+  } else { e.x += dx / d * mv; e.y += dy / d * mv; }
+}
+function stepTowers(dt) {
+  for (const k in S.grid) {
+    const b = S.grid[k], I = ITEMS[b.type];
+    if (I.kind !== 'tower') continue;
+    b.cd = (b.cd || 0) - dt;
+    if (b.cd > 0) continue;
+    let tgt = null, td = Infinity;
+    for (const e of S.enemies) {
+      const d = Math.hypot(e.x - b.x - .5, e.y - b.y - .5);
+      if (e.hp > 0 && d <= I.range && d < td) { td = d; tgt = e; }
+    }
+    if (!tgt) continue;
+    b.cd = I.rate; AU.sfx(b.type === 'cata' ? 'cata' : 'arrow');
+    b.aim = Math.atan2(tgt.y - b.y - .5, tgt.x - b.x - .5);
+    const tx = tgt.x, ty = tgt.y;
+    S.shots.push({x: b.x + .5, y: b.y + .5, tx, ty, t: 0, dur: b.type === 'cata' ? .7 : .2, kind: b.type, hit: () => {
+      if (I.splash) {
+        S.fx.push({x: tx, y: ty, life: .5, kind: 'boom'}); AU.sfx('boom');
+        S.enemies.forEach(e => { if (Math.hypot(e.x - tx, e.y - ty) <= I.splash) hurtE(e, I.dmg, true); });
+      } else if (tgt.hp > 0) hurtE(tgt, I.dmg, true);
+    }});
+  }
+}
+function step(dt) {
+  if (S.phase !== 'defend') return;
+  S.t += dt;
+  while (S.queue.length && S.queue[0].t <= S.t) { const q = S.queue.shift(); spawn(q.type, q.side); }
+  stepTowers(dt);
+  S.enemies.forEach(e => { if (e.hp > 0) stepEnemy(e, dt); if (e.lunge) e.lunge = Math.max(0, e.lunge - dt); });
+  S.shots.forEach(s => { s.t += dt; if (s.t >= s.dur && !s.done) { s.done = true; s.hit(); } });
+  S.shots = S.shots.filter(s => !s.done);
+  S.enemies = S.enemies.filter(e => e.hp > 0);
+  S.fx.forEach(f => f.life -= dt); S.fx = S.fx.filter(f => f.life > 0);
+  S.hp = Math.min(maxHp(), S.hp + 3 * S.up.repair * dt);
+  if (S.hp <= 0) { S.hp = 0; lose(); }
+  else if (S.t >= LVL(S.level).d) win();
+}
+
+/* ---------- flow ---------- */
+function toBuild() {
+  S.phase = 'build'; S.t = 0; S.enemies = []; S.shots = []; S.fx = []; S.hp = maxHp();
+  seed = 7919 * S.level + 13;
+  document.body.classList.toggle('ch2', chOf(S.level) === 2);
+  buildQueue(); field(); hideOv(); ui();
+}
+function startDefense() {
+  if (S.phase !== 'build') return;
+  S.phase = 'defend'; S.t = 0; paused = false; field(); ui(); AU.sfx('start');
+}
+function bumpBest(lv, secs) {
+  if (lv > best.level || (lv === best.level && secs > best.secs)) { best.level = lv; best.secs = secs; }
+  saveBest();
+}
+function win() {
+  const lv = S.level, g = reward(lv);
+  S.enemies = []; S.shots = [];
+  AU.jingle(lv === 20 || lv === 10 ? 'win' : 'clear', lv === 20 || lv === 10 ? 2.2 : 1.4);
+  bumpBest(lv, LVL(lv).d);
+  if (lv > best.cleared) { best.cleared = lv; saveBest(); }
+  S.gold += g;
+  if (lv === 20) {
+    S.phase = 'won'; best.wins++; saveBest();
+    showOv(`<h2>二十關全破！</h2><p>城堡擋下了半人馬王與整支騎兵軍團。</p><p class="big num">完全勝利</p>`,
+      [['回首頁', goHome, 'go'], ['從記錄點再挑戰第二章', fromCheckpoint, 'alt']]);
+  } else if (lv === 10) {
+    S.level = 11; S.phase = 'cleared';
+    Object.values(S.grid).forEach(b => { if (ITEMS[b.type].kind !== 'trap') b.hp *= 2; });
+    saveCheckpoint();
+    showOv(`<h2>第一章破關！</h2><p>撐過 180 秒，打倒魔王，獲得</p><p class="big num">+${g} 金幣</p><p><b>記錄點已存。</b>主屋升級成城堡（基礎 HP 1000），所有牆和塔耐久加倍。第二章騎兵速度更快、強度加倍，過關獎勵 1.5 倍。</p><p class="note">第二章失敗時，會回到這個記錄點從第 11 關重來。</p>`,
+      [['進入第二章：第 11 關', toBuild, 'go']]);
+  } else {
+    S.level++; S.phase = 'cleared';
+    showOv(`<h2>第 ${lv} 關防守成功</h2><p>撐過 ${LVL(lv).d} 秒，獲得獎勵</p><p class="big num">+${g} 金幣</p><p>下一關：撐過 ${LVL(lv + 1).d} 秒。被打壞的物件不會自動修好。</p>`,
+      [[`前往第 ${lv + 1} 關建造`, toBuild, 'go']]);
+  }
+  ui();
+}
+function lose() {
+  S.phase = 'lost'; AU.jingle('lose', 2);
+  const secs = Math.floor(S.t);
+  bumpBest(S.level, secs);
+  if (chOf(S.level) === 2 && CP) {
+    showOv(`<h2>防禦失敗</h2><p>${homeName()}在第 ${S.level} 關第 ${secs} 秒被攻破。</p><p>回到記錄點：第 11 關，金幣與建築恢復成第一章破關時的狀態。</p>`,
+      [['從記錄點重來（第 11 關）', fromCheckpoint, 'go'], ['回首頁', goHome, 'alt']]);
+  } else {
+    showOv(`<h2>防禦失敗</h2><p>${homeName()}在第 ${S.level} 關第 ${secs} 秒被攻破。</p><p>無法接關：金幣、裝備、進度全部清空。</p>`,
+      [['從第 1 關重來', restart, 'go'], ['回首頁', goHome, 'alt']]);
+  }
+  ui();
+}
+function restart() {
+  best.runs++; saveBest();
+  S = fresh(); toBuild();
+}
+function fromCheckpoint() {
+  if (!CP) return restart();
+  best.runs++; saveBest();
+  S = fresh(); S.level = 11; S.gold = CP.gold; S.up = {...CP.up};
+  CP.grid.forEach(b => { S.grid[key(b.x, b.y)] = {type:b.type,x:b.x,y:b.y,hp:b.hp,uses:b.uses ?? undefined}; });
+  toBuild();
+}
+let homeView = 'title';
+function goHome(view) {
+  homeView = view === 'select' ? 'select' : 'title';
+  S = fresh(); S.phase = 'title'; paused = false;
+  document.body.classList.add('athome'); document.body.classList.remove('ch2');
+  hideOv(); renderHome(); $('home').hidden = false; window.scrollTo(0, 0);
+}
+let resumeData = null;
+function resumeRun() {
+  const d = resumeData; if (!d) return;
+  resumeData = null; leaveHome();
+  S = fresh(); Object.assign(S, {level: d.level, gold: d.gold, up: d.up || S.up});
+  (d.grid || []).forEach(b => { S.grid[key(b.x, b.y)] = {type:b.type,x:b.x,y:b.y,hp:b.hp,uses:b.uses ?? undefined}; });
+  toBuild();
+}
+function leaveHome() { resumeData = null; document.body.classList.remove('athome'); $('home').hidden = true; }
+function startCh1() { leaveHome(); restart(); }
+function startCh2() { if (!CP) return; leaveHome(); fromCheckpoint(); }
+const LOCK = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3" fill="#6b5533"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="#6b5533" stroke-width="2.5"/></svg>';
+function lvTiles(from) {
+  return Array.from({length: 10}, (_, i) => {
+    const lv = from + i, L = LVL(lv);
+    return `<div class="lvl${lv <= best.cleared ? ' done' : ''}${L.boss ? ' boss' : ''}">第 ${lv} 關</div>`;
+  }).join('');
+}
+function renderHome() {
+  const open2 = !!CP;
+  if (homeView === 'title') {
+    $('home').innerHTML = `
+  <div class="title"><div class="stars"></div>
+    <p class="sub1">CASTLE SIEGE</p>
+    <h1 class="gild">攻守城堡</h1>
+    <canvas id="heroCv" width="600" height="300"></canvas>
+    <div class="menu win">
+      <button class="mi main1" id="hgo">開始冒險</button>
+      ${resumeData ? `<button class="mi" id="hres">繼續冒險（第 ${resumeData.level} 關）</button>` : ''}
+      <button class="mi" data-au="mus">音樂：開</button>
+      <button class="mi" data-au="sfx">音效：開</button>
+    </div>
+    <p class="blinkline">— 請選擇 —</p>
+    <p class="rec">${best.runs || best.level ? `最佳紀錄：第 ${best.level} 關 · 已出征 ${best.runs} 次 · 全破 ${best.wins} 次` : '勇者啊，城堡的命運交給你了。'}</p>
+  </div>`;
+    $('hgo').onclick = () => { homeView = 'select'; renderHome(); window.scrollTo(0, 0); $('hc1').focus({preventScroll: true}); };
+    if (resumeData) $('hres').onclick = resumeRun;
+    const h = $('heroCv'), g = h.getContext('2d');
+    g.clearRect(0, 0, 600, 300);
+    drawHouseAt(g, 190, 60, 220, true);
+    drawFoe(g, 'lance', 90, 250, 150, 1, .6, 0);
+    drawFoe(g, 'goblin', 510, 262, 110, 1, 0, 0);
+    audioUi();
+    if (navigator.userActivation?.hasBeenActive) $('hgo').focus({preventScroll: true});
+    return;
+  }
+  $('home').innerHTML = `
+  <div class="selhead win"><h2 class="gild">選擇關卡</h2><button class="mi" id="hback">返回標題</button></div>
+  <div class="chapters">
+    <article class="chap win c1">
+      <header><canvas data-chap="1" width="128" height="128"></canvas><div><h2>第一章 草原守衛</h2><p class="tag">步兵與魔王 · 失敗要從第 1 關重來</p></div></header>
+      <div class="lvls">${lvTiles(1)}</div>
+      <button class="mi main1" id="hc1">進入 第 1 關 ～ 第 10 關</button>
+      <p class="lockmsg">${best.cleared >= 10 ? '已破關，可以再次挑戰。' : '打倒第 10 關的魔王，就能解鎖第二章。'}</p>
+    </article>
+    <article class="chap win c2${open2 ? '' : ' locked'}">
+      <header><canvas data-chap="2" width="128" height="128"></canvas><div><h2>第二章 騎兵來襲</h2><p class="tag">騎兵與半人馬王 · 失敗回到記錄點</p></div></header>
+      <div class="lvls">${lvTiles(11)}</div>
+      <button class="mi main1" id="hc2" ${open2 ? '' : 'disabled'}>${open2 ? '' : LOCK}進入 第 11 關 ～ 第 20 關</button>
+      <p class="lockmsg">${open2 ? '已解鎖：從記錄點（第 11 關）出發。' : '通過第 10 關後解鎖。'}</p>
+    </article>
+  </div>
+  <ul class="howto">
+    <li class="win"><b>建造</b>：選物品，點地圖放置；點已放的物件可收回退錢。</li>
+    <li class="win"><b>防禦</b>：按開始後不能建造，撐過時間軸就過關領金幣。</li>
+    <li class="win"><b>記錄點</b>：第 10 關破關自動存檔，換裝置也讀得到。</li>
+  </ul>`;
+  $('hback').onclick = () => { homeView = 'title'; renderHome(); window.scrollTo(0, 0); };
+  $('hc1').onclick = startCh1;
+  if (open2) $('hc2').onclick = startCh2;
+  document.querySelectorAll('[data-chap]').forEach(c => {
+    const g = c.getContext('2d'), two = c.dataset.chap === '2';
+    g.fillStyle = PAL[two ? 2 : 1].b; rr(g, 0, 0, 128, 128, 24); g.fill();
+    drawFoe(g, two ? 'centaur' : 'boss', two ? 56 : 64, two ? 88 : 74, two ? 70 : 80, 1, 1, 0);
+  });
+}
+function confirmHome() {
+  if (S.phase === 'title' || S.phase === 'won' || S.phase === 'lost') return goHome();
+  const p = S.phase;
+  paused = true;
+  showOv(`<h2>回首頁？</h2><p>離開會結束這一輪。${chOf(S.level) === 2 ? '第二章下次從記錄點（第 11 關）開始。' : '第一章下次要從第 1 關開始。'}</p>`,
+    [['回首頁', goHome, 'go'], ['繼續遊戲', () => { paused = false; if (p === 'cleared') toBuild(); else { hideOv(); ui(); } }, 'alt']]);
+}
+function showOv(html, btns) {
+  $('card').innerHTML = html + '<div class="btns"></div>';
+  const box = $('card').querySelector('.btns');
+  btns.forEach(([label, fn, cls]) => { const b = document.createElement('button'); b.className = cls; b.textContent = label; b.onclick = fn; box.appendChild(b); });
+  $('ov').hidden = false;
+  box.querySelector('button').focus({preventScroll: true});
+}
+function hideOv() { $('ov').hidden = true; }
+let toastT = 0;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1600); }
+
+/* ---------- build actions ---------- */
+function place(type, x, y) {
+  if (S.phase !== 'build' || !inB(x, y) || isHouse(x, y) || S.grid[key(x, y)]) return false;
+  const I = ITEMS[type];
+  if (S.gold < I.price) { AU.sfx('deny'); toast(`金幣不足：${I.name}要 ${I.price}`); return false; }
+  S.gold -= I.price; AU.sfx('place');
+  const b = {type, x, y, hp: I.kind === 'trap' ? 1 : imax(type)};
+  if (I.kind === 'trap') b.uses = I.uses;
+  S.grid[key(x, y)] = b;
+  field(); ui();
+  return true;
+}
+function pickUp(x, y) {
+  const k = key(x, y), b = S.grid[k];
+  if (S.phase !== 'build' || !b) return false;
+  const v = refund(b);
+  S.gold += v; delete S.grid[k]; field(); ui(); AU.sfx('coin');
+  toast(`收回${ITEMS[b.type].name}，退 ${v} 金幣`);
+  return true;
+}
+function buyUp(type) {
+  const I = ITEMS[type];
+  if (S.phase !== 'build') return false;
+  if (I.max && S.up[type] >= I.max) { AU.sfx('deny'); toast(`${I.name}最多 ${I.max} 個`); return false; }
+  if (S.gold < I.price) { AU.sfx('deny'); toast(`金幣不足：${I.name}要 ${I.price}`); return false; }
+  S.gold -= I.price; S.up[type]++; AU.sfx('buy');
+  if (type === 'reinforce') S.hp = maxHp();
+  toast(`${homeName()}：${I.name} Lv${S.up[type]}`);
+  ui(); return true;
+}
+
+/* ---------- drawing ---------- */
+let W = 0, cs = 0;
+function resize() {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  W = r.width; cs = W / N;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(W * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
+function ell(c, x, y, rx, ry, col) { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, Math.abs(rx), Math.abs(ry), 0, 0, 7); c.fill(); }
+function drawItem(c, type, px, py, s, b) {
+  const p = s * .08;
+  if (ITEMS[type].kind === 'wall') {
+    const col = {wood:['#a8733f','#7d5128'], stone:['#a3a9ae','#6f767c'], iron:['#6c7a86','#3f4a54']}[type];
+    c.fillStyle = 'rgba(0,0,0,.25)'; rr(c, px + p, py + p * 2.2, s - p * 2, s - p * 2, s * .12); c.fill();
+    c.fillStyle = col[0]; rr(c, px + p, py + p, s - p * 2, s - p * 2.6, s * .12); c.fill();
+    c.strokeStyle = col[1]; c.lineWidth = Math.max(1, s * .04);
+    if (type === 'wood') for (let i = 1; i < 4; i++) { c.beginPath(); c.moveTo(px + s * i / 4, py + p * 1.5); c.lineTo(px + s * i / 4, py + s - p * 2); c.stroke(); }
+    else if (type === 'stone') { c.beginPath(); c.moveTo(px + p, py + s * .48); c.lineTo(px + s - p, py + s * .48); c.moveTo(px + s * .5, py + p); c.lineTo(px + s * .5, py + s * .48); c.moveTo(px + s * .3, py + s * .48); c.lineTo(px + s * .3, py + s - p * 1.6); c.moveTo(px + s * .72, py + s * .48); c.lineTo(px + s * .72, py + s - p * 1.6); c.stroke(); }
+    else { c.fillStyle = col[1]; [[.25,.25],[.75,.25],[.25,.68],[.75,.68]].forEach(([a, d]) => { c.beginPath(); c.arc(px + s * a, py + s * d, s * .06, 0, 7); c.fill(); }); }
+    c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(px + p * 1.5, py + p * 1.3, s - p * 3, s * .05);
+  } else if (type === 'spike') {
+    ell(c, px + s / 2, py + s * .6, s * .38, s * .26, 'rgba(60,40,20,.35)');
+    c.fillStyle = '#d9dde0'; c.strokeStyle = '#555'; c.lineWidth = 1;
+    [[.3,.5],[.5,.42],[.7,.5],[.4,.66],[.6,.66]].forEach(([a, d]) => { c.beginPath(); c.moveTo(px + s * a - s * .07, py + s * d + s * .1); c.lineTo(px + s * a, py + s * d - s * .12); c.lineTo(px + s * a + s * .07, py + s * d + s * .1); c.closePath(); c.fill(); c.stroke(); });
+  } else if (type === 'arrow') {
+    ell(c, px + s * .55, py + s * .86, s * .36, s * .1, 'rgba(0,0,0,.25)');
+    c.fillStyle = '#b08455'; c.fillRect(px + s * .24, py + s * .38, s * .52, s * .48);
+    c.fillStyle = '#8a6239'; c.fillRect(px + s * .56, py + s * .38, s * .2, s * .48);
+    c.fillStyle = '#3a2717'; c.fillRect(px + s * .44, py + s * .52, s * .12, s * .16);
+    c.fillStyle = '#c8372d'; c.beginPath(); c.moveTo(px + s * .14, py + s * .4); c.lineTo(px + s * .5, py + s * .06); c.lineTo(px + s * .86, py + s * .4); c.closePath(); c.fill();
+    c.fillStyle = '#9c2820'; c.beginPath(); c.moveTo(px + s * .5, py + s * .06); c.lineTo(px + s * .86, py + s * .4); c.lineTo(px + s * .5, py + s * .4); c.closePath(); c.fill();
+  } else if (type === 'cata') {
+    ell(c, px + s * .52, py + s * .84, s * .4, s * .1, 'rgba(0,0,0,.25)');
+    c.fillStyle = '#7d5128'; c.fillRect(px + s * .14, py + s * .56, s * .72, s * .18);
+    c.fillStyle = '#3a2717'; [.26, .74].forEach(a => { c.beginPath(); c.arc(px + s * a, py + s * .76, s * .1, 0, 7); c.fill(); });
+    const ang = b && b.aim != null ? b.aim : -Math.PI / 4;
+    c.save(); c.translate(px + s * .5, py + s * .56); c.rotate(ang * .3 - .9);
+    c.fillStyle = '#a8733f'; c.fillRect(-s * .04, -s * .42, s * .08, s * .42);
+    c.fillStyle = '#6f767c'; c.beginPath(); c.arc(0, -s * .42, s * .09, 0, 7); c.fill(); c.restore();
+  }
+}
+/* chapter-2 figures: brick-toy style. Horse faces +x, body centre at 0,0; u = one cell */
+const YEL = '#f5c518', OUT = 'rgba(0,0,0,.38)';
+function blk(c, u, x, y, w, h, fill, r) {
+  c.fillStyle = fill; rr(c, x * u, y * u, w * u, h * u, (r ?? .015) * u); c.fill();
+  c.strokeStyle = OUT; c.lineWidth = Math.max(1, u * .012); c.stroke();
+}
+function shine(c, u, x, y, w) { c.fillStyle = 'rgba(255,255,255,.28)'; c.fillRect(x * u, y * u, w * u, u * .018); }
+function horse(c, u, a, col, dark, armor) {
+  const sw = Math.sin(a) * .45;
+  [[.15, sw], [.08, -sw], [-.16, -sw], [-.23, sw]].forEach(([lx, s]) => {
+    c.save(); c.translate(lx * u, .05 * u); c.rotate(s);
+    blk(c, u, -.035, 0, .07, .2, col, .01); blk(c, u, -.04, .17, .08, .05, dark, .01);
+    c.restore();
+  });
+  c.save(); c.translate(-.29 * u, -.08 * u); c.rotate(.5); blk(c, u, -.03, 0, .06, .2, dark, .02); c.restore();
+  blk(c, u, -.31, -.12, .56, .19, col, .05); shine(c, u, -.27, -.105, .46);
+  blk(c, u, .14, -.36, .13, .3, col, .03);
+  blk(c, u, .17, -.4, .26, .13, col, .04); shine(c, u, .2, -.39, .18);
+  blk(c, u, .37, -.33, .06, .06, dark, .01);
+  blk(c, u, .12, -.39, .05, .3, dark, .02);
+  c.fillStyle = '#111'; c.fillRect(.3 * u, -.37 * u, u * .03, u * .03);
+  if (armor) { blk(c, u, -.22, -.11, .38, .17, armor, .03); shine(c, u, -.2, -.1, .32); }
+  blk(c, u, -.11, -.16, .2, .06, '#9c2820', .01);
+  c.fillStyle = '#b8392d'; [-.08, .02].forEach(x => c.fillRect(x * u, -.185 * u, .045 * u, .025 * u));
+}
+function minifig(c, u, o) {
+  const k = o.k || 1;
+  c.save(); c.scale(k, k);
+  blk(c, u, -.07, -.18, .17, .07, o.legs, .015);
+  blk(c, u, .04, -.15, .07, .14, o.legs, .015);
+  blk(c, u, -.07, -.21, .15, .035, o.legs, .008);
+  c.fillStyle = o.torso; c.beginPath(); c.moveTo(-.05 * u, -.38 * u); c.lineTo(.05 * u, -.38 * u); c.lineTo(.075 * u, -.21 * u); c.lineTo(-.075 * u, -.21 * u); c.closePath(); c.fill();
+  c.strokeStyle = OUT; c.lineWidth = Math.max(1, u * .012); c.stroke();
+  if (o.mark) { c.fillStyle = o.mark; c.fillRect(-.02 * u, -.33 * u, .04 * u, .08 * u); }
+  c.save(); c.translate(.04 * u, -.36 * u); c.rotate(o.arm ?? -.9); blk(c, u, -.025, 0, .05, .13, o.torso, .02); c.restore();
+  const hx = .04 + Math.sin(-(o.arm ?? -.9)) * .13, hy = -.36 + Math.cos(o.arm ?? -.9) * .13;
+  c.fillStyle = YEL; c.beginPath(); c.arc(hx * u, hy * u, .03 * u, .6, 5.7); c.lineTo(hx * u, hy * u); c.fill();
+  blk(c, u, -.02, -.4, .04, .025, YEL, .005);
+  blk(c, u, -.055, -.5, .11, .1, YEL, .03);
+  blk(c, u, -.03, -.525, .06, .028, YEL, .008);
+  c.fillStyle = '#1a1a1a'; [.0, .03].forEach(x => { c.beginPath(); c.arc(x * u, -.462 * u, u * .009, 0, 7); c.fill(); });
+  c.strokeStyle = '#1a1a1a'; c.lineWidth = Math.max(1, u * .008); c.beginPath(); c.arc(.015 * u, -.445 * u, .018 * u, .3, 2.8); c.stroke();
+  if (o.helm === 'crown') { c.fillStyle = '#f2b632'; c.beginPath(); c.moveTo(-.06 * u, -.5 * u); c.lineTo(-.06 * u, -.58 * u); c.lineTo(-.03 * u, -.54 * u); c.lineTo(0, -.6 * u); c.lineTo(.03 * u, -.54 * u); c.lineTo(.06 * u, -.58 * u); c.lineTo(.06 * u, -.5 * u); c.closePath(); c.fill(); c.strokeStyle = OUT; c.stroke(); }
+  else if (o.helm === 'hood') { blk(c, u, -.065, -.53, .12, .05, o.hat, .03); blk(c, u, -.07, -.5, .03, .09, o.hat, .01); }
+  else if (o.helm) { blk(c, u, -.065, -.535, .13, .06, o.helm, .03); if (o.plume) blk(c, u, -.015, -.58, .03, .05, o.plume, .01); }
+  c.restore();
+}
+function drawCav(c, B, u, a) {
+  if (B.cav === 'centaur') {
+    horse(c, u, a, '#6b3fa0', '#3b1f5e', null);
+    c.fillStyle = '#9c2820'; c.beginPath(); c.moveTo(.08 * u, -.4 * u); c.lineTo(-.24 * u, -.1 * u); c.lineTo(.02 * u, -.12 * u); c.closePath(); c.fill();
+    c.save(); c.translate(.16 * u, .06 * u);
+    minifig(c, u, {k: 1.25, legs: '#6b3fa0', torso: '#8a8f99', mark: '#f2b632', helm: 'crown', arm: -1.6});
+    c.restore();
+    c.strokeStyle = '#7d5128'; c.lineWidth = u * .035; c.beginPath(); c.moveTo(.1 * u, -.22 * u); c.lineTo(.66 * u, -.66 * u); c.stroke();
+    c.fillStyle = '#d9dde0'; c.beginPath(); c.moveTo(.66 * u, -.66 * u); c.lineTo(.6 * u, -.7 * u); c.lineTo(.76 * u, -.76 * u); c.lineTo(.64 * u, -.6 * u); c.closePath(); c.fill();
+    return;
+  }
+  if (B.cav === 'chariot') {
+    blk(c, u, -.78, -.22, .5, .08, '#8a5a2e', .02);
+    blk(c, u, -.32, -.24, .07, .12, '#8a8f99', .02);
+    blk(c, u, -.66, -.14, .34, .18, '#c8372d', .03); shine(c, u, -.63, -.13, .28);
+    [-.58, -.4].forEach(w => { c.fillStyle = '#2a2a2a'; c.beginPath(); c.arc(w * u, .08 * u, .08 * u, 0, 7); c.fill(); c.fillStyle = '#bbb'; c.beginPath(); c.arc(w * u, .08 * u, .03 * u, 0, 7); c.fill(); });
+    blk(c, u, -.3, -.03, .1, .03, '#5a3418', .005);
+    horse(c, u, a, '#7a4b24', '#4a2a12', '#8a8f99');
+    return;
+  }
+  const look = {
+    light:{horse:['#c9965e','#6b4220'], fig:{legs:'#3f7a3a', torso:'#4caf50', helm:'#7d5128', arm:-1.9}},
+    lance:{horse:['#f2f2f2','#7a7a7a'], fig:{legs:'#1f4f82', torso:'#2f6fb0', helm:'#c9ced3', plume:'#c8372d', arm:-1.4, mark:'#f2b632'}},
+    bow:{horse:['#d8c39a','#7d5128'], fig:{legs:'#5d4a2e', torso:'#5d7a2e', helm:'hood', hat:'#3f5a20', arm:-1.5}},
+    heavy:{horse:['#3a3a3a','#1a1a1a'], fig:{legs:'#5f5f66', torso:'#9da3a8', helm:'#9da3a8', plume:'#c8372d', arm:-.9}},
+    powder:{horse:['#a8733f','#6b4220'], fig:{legs:'#3a3a3a', torso:'#e07a1f', helm:'#3a3a3a', arm:-1.2}}
+  }[B.cav];
+  horse(c, u, a, look.horse[0], look.horse[1], B.cav === 'heavy' ? '#9da3a8' : null);
+  if (B.cav === 'powder') {
+    blk(c, u, -.3, -.24, .14, .13, '#7d5128', .03); c.fillStyle = '#3a2717'; c.fillRect(-.3 * u, -.2 * u, .14 * u, .02 * u);
+    c.fillStyle = (performance.now() / 120 | 0) % 2 ? '#ffd23a' : '#ff6a1a'; c.beginPath(); c.arc(-.23 * u, -.29 * u, u * .03, 0, 7); c.fill();
+  }
+  minifig(c, u, look.fig);
+  if (B.cav === 'lance') { c.strokeStyle = '#7d5128'; c.lineWidth = u * .03; c.beginPath(); c.moveTo(-.1 * u, -.2 * u); c.lineTo(.6 * u, -.44 * u); c.stroke(); c.fillStyle = '#e8ecef'; c.beginPath(); c.moveTo(.6 * u, -.44 * u); c.lineTo(.54 * u, -.47 * u); c.lineTo(.7 * u, -.48 * u); c.lineTo(.56 * u, -.4 * u); c.closePath(); c.fill(); }
+  if (B.cav === 'bow') { c.strokeStyle = '#5a3418'; c.lineWidth = u * .028; c.beginPath(); c.arc(.12 * u, -.3 * u, .15 * u, -1.2, 1.2); c.stroke(); c.strokeStyle = '#eee'; c.lineWidth = 1; c.beginPath(); c.moveTo(.17 * u, -.44 * u); c.lineTo(.17 * u, -.16 * u); c.stroke(); }
+  if (B.cav === 'heavy') { blk(c, u, .06, -.36, .1, .17, '#c8372d', .03); c.fillStyle = '#f2b632'; c.beginPath(); c.arc(.11 * u, -.275 * u, u * .022, 0, 7); c.fill(); }
+  if (B.cav === 'light') { c.strokeStyle = '#e8ecef'; c.lineWidth = u * .025; c.beginPath(); c.moveTo(.12 * u, -.36 * u); c.lineTo(.3 * u, -.52 * u); c.stroke(); }
+}
+function drawFoe(c, type, px, py, u, face, a, lunge) {
+  const B = EN[type];
+  c.save(); c.translate(px + (lunge ? face * lunge * u : 0), py);
+  if (B.cav) {
+    const k = {light:.85, lance:1, bow:.95, heavy:1.1, powder:.95, chariot:1, centaur:1.55}[B.cav];
+    ell(c, 0, u * .28 * k, u * .36 * k, u * .08 * k, 'rgba(0,0,0,.28)');
+    c.scale(face * k, k); c.translate(0, -u * .02);
+    drawCav(c, B, u, a);
+  } else {
+    const r = B.r * u;
+    ell(c, 0, r * .8, r, r * .35, 'rgba(0,0,0,.25)');
+    if (type === 'ram') {
+      c.fillStyle = '#5a3418'; c.fillRect(-r, -r * .45, r * 2, r * .9);
+      ell(c, 0, -r * .5, r * 1.05, r * .3, '#7a4b24');
+      ell(c, face * r * 1.05, -r * .5, r * .3, r * .3, '#9da3a8');
+      c.fillStyle = '#2a1c12'; [-.6, .6].forEach(w => { c.beginPath(); c.arc(r * w, r * .5, r * .28, 0, 7); c.fill(); });
+    } else if (type === 'bomber') {
+      ell(c, 0, 0, r, r, '#2b2b2b'); ell(c, -r * .35, -r * .35, r * .25, r * .25, 'rgba(255,255,255,.25)');
+      c.strokeStyle = '#a8733f'; c.lineWidth = 2; c.beginPath(); c.moveTo(r * .5, -r * .7); c.quadraticCurveTo(r, -r * 1.4, r * 1.2, -r * 1.1); c.stroke();
+      c.fillStyle = (performance.now() / 120 | 0) % 2 ? '#ffd23a' : '#ff6a1a'; c.beginPath(); c.arc(r * 1.2, -r * 1.1, r * .22, 0, 7); c.fill();
+    } else {
+      ell(c, 0, 0, r, r, B.c); ell(c, -r * .3, -r * .35, r * .35, r * .35, 'rgba(255,255,255,.22)');
+      [-.32, .32].forEach(w => ell(c, r * w, -r * .1, r * .2, r * .2, '#fff'));
+      [-.32, .32].forEach(w => ell(c, r * w + r * .05 * face, -r * .08, r * .1, r * .1, '#111'));
+      if (type === 'goblin') { c.fillStyle = B.c; [-1, 1].forEach(sd => { c.beginPath(); c.moveTo(sd * r * .7, -r * .3); c.lineTo(sd * r * 1.4, -r * .7); c.lineTo(sd * r * .8, r * .1); c.fill(); }); }
+      if (type === 'sword') { c.fillStyle = '#c9ced3'; c.beginPath(); c.arc(0, -r * .35, r * .75, Math.PI, 0); c.fill(); c.strokeStyle = '#e8ecef'; c.lineWidth = 3; c.beginPath(); c.moveTo(face * r * .9, r * .4); c.lineTo(face * r * 1.5, -r * .6); c.stroke(); }
+      if (type === 'archer') { c.strokeStyle = '#5a3418'; c.lineWidth = 2; c.beginPath(); c.arc(-face * r * .2, 0, r * 1.25, face > 0 ? -1 : Math.PI - 1, face > 0 ? 1 : Math.PI + 1); c.stroke(); }
+      if (type === 'shield') { c.fillStyle = '#c8372d'; rr(c, face > 0 ? r * .25 : -r * 1.15, -r * .7, r * .9, r * 1.5, r * .3); c.fill(); }
+      if (type === 'boss') { c.fillStyle = '#f2b632'; c.beginPath(); c.moveTo(-r * .6, -r * .7); c.lineTo(-r * .6, -r * 1.25); c.lineTo(-r * .3, -r * .95); c.lineTo(0, -r * 1.35); c.lineTo(r * .3, -r * .95); c.lineTo(r * .6, -r * 1.25); c.lineTo(r * .6, -r * .7); c.closePath(); c.fill(); }
+    }
+  }
+  c.restore();
+}
+function bar(x, y, w, f, col) {
+  ctx.fillStyle = 'rgba(20,13,8,.8)'; rr(ctx, x - 1, y - 1, w + 2, 6, 3); ctx.fill();
+  ctx.fillStyle = col; rr(ctx, x, y, Math.max(0, w * f), 4, 2); ctx.fill();
+}
+function drawHouse(hx, hy, hs) {
+  ell(ctx, hx + hs * .55, hy + hs * .95, hs * .5, hs * .12, 'rgba(0,0,0,.28)');
+  ctx.fillStyle = '#d8c39a'; ctx.fillRect(hx + hs * .12, hy + hs * .42, hs * .76, hs * .5);
+  ctx.fillStyle = '#bfa878'; ctx.fillRect(hx + hs * .58, hy + hs * .42, hs * .3, hs * .5);
+  ctx.fillStyle = '#5a3418'; rr(ctx, hx + hs * .4, hy + hs * .62, hs * .2, hs * .3, hs * .08); ctx.fill();
+  ctx.fillStyle = '#9ad0f0'; ctx.fillRect(hx + hs * .18, hy + hs * .54, hs * .14, hs * .12); ctx.fillRect(hx + hs * .68, hy + hs * .54, hs * .14, hs * .12);
+  ctx.fillStyle = '#c8372d'; ctx.beginPath(); ctx.moveTo(hx + hs * .02, hy + hs * .46); ctx.lineTo(hx + hs * .5, hy + hs * .06); ctx.lineTo(hx + hs * .98, hy + hs * .46); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#9c2820'; ctx.beginPath(); ctx.moveTo(hx + hs * .5, hy + hs * .06); ctx.lineTo(hx + hs * .98, hy + hs * .46); ctx.lineTo(hx + hs * .5, hy + hs * .46); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#f2b632'; ctx.fillRect(hx + hs * .49, hy - hs * .1, 2, hs * .18); ctx.beginPath(); ctx.moveTo(hx + hs * .5 + 2, hy - hs * .1); ctx.lineTo(hx + hs * .68, hy - hs * .05); ctx.lineTo(hx + hs * .5 + 2, hy); ctx.fill();
+}
+function drawHouseAt(g, x, y, s, castle) { const keep = ctx; ctx = g; try { castle ? drawCastle(x, y, s) : drawHouse(x, y, s); } finally { ctx = keep; } }
+function drawCastle(hx, hy, hs) {
+  const st = '#b9b2a4', sh = '#8f887c', dk = '#6c665c', roof = '#2f6fb0', roof2 = '#1f4f82';
+  ell(ctx, hx + hs * .52, hy + hs * .96, hs * .56, hs * .12, 'rgba(0,0,0,.32)');
+  const merlons = (x, y, w, n, h) => { const mw = w / (n * 2 - 1); ctx.fillStyle = st; for (let i = 0; i < n; i++) ctx.fillRect(x + i * mw * 2, y - h, mw, h); };
+  ctx.fillStyle = st; ctx.fillRect(hx + hs * .1, hy + hs * .42, hs * .8, hs * .5);
+  ctx.fillStyle = sh; ctx.fillRect(hx + hs * .62, hy + hs * .42, hs * .28, hs * .5);
+  merlons(hx + hs * .1, hy + hs * .42, hs * .8, 6, hs * .06);
+  ctx.strokeStyle = 'rgba(0,0,0,.12)'; ctx.lineWidth = 1;
+  for (let r = 0; r < 4; r++) { ctx.beginPath(); ctx.moveTo(hx + hs * .1, hy + hs * (.54 + r * .1)); ctx.lineTo(hx + hs * .9, hy + hs * (.54 + r * .1)); ctx.stroke(); }
+  ctx.fillStyle = st; ctx.fillRect(hx + hs * .32, hy + hs * .2, hs * .36, hs * .3);
+  ctx.fillStyle = sh; ctx.fillRect(hx + hs * .52, hy + hs * .2, hs * .16, hs * .3);
+  merlons(hx + hs * .32, hy + hs * .2, hs * .36, 4, hs * .05);
+  ctx.fillStyle = '#2a1c12'; ctx.fillRect(hx + hs * .47, hy + hs * .28, hs * .06, hs * .1);
+  ctx.fillStyle = '#3a2717'; rr(ctx, hx + hs * .4, hy + hs * .66, hs * .2, hs * .26, [hs * .1, hs * .1, 0, 0]); ctx.fill();
+  ctx.strokeStyle = '#8a8f99'; ctx.lineWidth = Math.max(1, hs * .012);
+  for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(hx + hs * (.4 + i * .05), hy + hs * .68); ctx.lineTo(hx + hs * (.4 + i * .05), hy + hs * .92); ctx.stroke(); }
+  [[.1, .36], [.9, .36]].forEach(([tx, ty]) => {
+    const cx = hx + hs * tx, cy = hy + hs * ty, w = hs * .2;
+    ctx.fillStyle = st; ctx.fillRect(cx - w / 2, cy, w, hs * .58);
+    ctx.fillStyle = sh; ctx.fillRect(cx, cy, w / 2, hs * .58);
+    ctx.fillStyle = '#2a1c12'; ctx.fillRect(cx - hs * .02, cy + hs * .14, hs * .04, hs * .08);
+    ctx.fillStyle = roof; ctx.beginPath(); ctx.moveTo(cx - w * .62, cy + 1); ctx.lineTo(cx, cy - hs * .26); ctx.lineTo(cx + w * .62, cy + 1); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = roof2; ctx.beginPath(); ctx.moveTo(cx, cy - hs * .26); ctx.lineTo(cx + w * .62, cy + 1); ctx.lineTo(cx, cy + 1); ctx.closePath(); ctx.fill();
+  });
+  const fx = hx + hs * .5, fy = hy - hs * .02;
+  ctx.fillStyle = dk; ctx.fillRect(fx - 1, fy, 2, hs * .2);
+  ctx.fillStyle = '#f2b632'; ctx.beginPath(); ctx.moveTo(fx + 1, fy); ctx.lineTo(fx + hs * .2, fy + hs * .045 + Math.sin(performance.now() / 300) * hs * .015); ctx.lineTo(fx + 1, fy + hs * .09); ctx.fill();
+}
+const PAL = {1:{a:'#6aa84a',b:'#72b252',tuft:'#8cc56a',edge:'rgba(200,55,45,.85)'}, 2:{a:'#b5a85c',b:'#bfb265',tuft:'#d6c97a',edge:'rgba(47,111,176,.9)'}};
+function draw() {
+  if (!W) return;
+  const ch = chOf(S.level), P = PAL[ch];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { ctx.fillStyle = (x + y) % 2 ? P.a : P.b; ctx.fillRect(x * cs, y * cs, cs + 1, cs + 1); }
+  let gs = 99 + ch; const grnd = () => (gs = gs * 16807 % 2147483647) / 2147483647; ctx.fillStyle = P.tuft;
+  for (let i = 0; i < 80; i++) { const gx = grnd() * W, gy = grnd() * W; ctx.fillRect(gx, gy, 2, 5); ctx.fillRect(gx + 3, gy + 1, 2, 4); }
+  if (ch === 2) { ctx.fillStyle = 'rgba(120,90,40,.18)'; for (let i = 0; i < 14; i++) ell(ctx, grnd() * W, grnd() * W, cs * (.3 + grnd() * .4), cs * .14, 'rgba(120,90,40,.16)'); }
+  const vg = ctx.createRadialGradient(W / 2, W / 2, W * .35, W / 2, W / 2, W * .75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.28)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, W);
+  const L = LVL(S.level);
+  ctx.fillStyle = P.edge;
+  ['left','right','top','bottom'].slice(0, L.s).forEach(sd => {
+    if (sd === 'left') ctx.fillRect(0, cs, 5, W - 2 * cs);
+    if (sd === 'right') ctx.fillRect(W - 5, cs, 5, W - 2 * cs);
+    if (sd === 'top') ctx.fillRect(cs, 0, W - 2 * cs, 5);
+    if (sd === 'bottom') ctx.fillRect(cs, W - 5, W - 2 * cs, 5);
+  });
+  if (S.phase === 'build') {
+    ctx.strokeStyle = 'rgba(255,255,255,.13)'; ctx.lineWidth = 1;
+    for (let i = 1; i < N; i++) { ctx.beginPath(); ctx.moveTo(i * cs, 0); ctx.lineTo(i * cs, W); ctx.moveTo(0, i * cs); ctx.lineTo(W, i * cs); ctx.stroke(); }
+  }
+  const hx = 5 * cs, hy = 5 * cs, hs = 2 * cs;
+  if (ch === 2) drawCastle(hx, hy, hs); else drawHouse(hx, hy, hs);
+  if (S.up.shield) { ctx.strokeStyle = 'rgba(120,200,255,.55)'; ctx.lineWidth = 2 + S.up.shield; ctx.beginPath(); ctx.arc(hx + hs / 2, hy + hs / 2, hs * .66, 0, 7); ctx.stroke(); }
+  for (const k in S.grid) {
+    const b = S.grid[k], I = ITEMS[b.type];
+    drawItem(ctx, b.type, b.x * cs, b.y * cs, cs, b);
+    if (I.kind !== 'trap' && b.hp < imax(b.type)) bar(b.x * cs + cs * .12, b.y * cs + 2, cs * .76, b.hp / imax(b.type), '#5fbf3a');
+    if (I.kind === 'trap' && b.uses < I.uses) { ctx.fillStyle = '#2a1c12'; ctx.font = `700 ${Math.round(cs * .28)}px sans-serif`; ctx.fillText('×' + b.uses, b.x * cs + cs * .62, b.y * cs + cs * .3); }
+  }
+  if (S.phase === 'build' && hover && inB(hover[0], hover[1]) && !isHouse(hover[0], hover[1])) {
+    const [x, y] = hover, occ = S.grid[key(x, y)];
+    ctx.fillStyle = occ ? 'rgba(242,182,50,.35)' : 'rgba(255,255,255,.25)'; ctx.fillRect(x * cs, y * cs, cs, cs);
+    if (!occ && ITEMS[tool] && ITEMS[tool].kind !== 'up') { ctx.globalAlpha = .55; drawItem(ctx, tool, x * cs, y * cs, cs); ctx.globalAlpha = 1; }
+    const t = occ ? occ.type : tool;
+    if (ITEMS[t] && ITEMS[t].range) { ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.arc((x + .5) * cs, (y + .5) * cs, ITEMS[t].range * cs, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+    if (occ) { const tx = '+' + refund(occ); ctx.font = `700 ${Math.round(cs * .3)}px sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#2a1c12'; ctx.strokeText(tx, (x + .5) * cs, y * cs - 4); ctx.fillStyle = '#f2b632'; ctx.fillText(tx, (x + .5) * cs, y * cs - 4); ctx.textAlign = 'start'; }
+  }
+  S.enemies.slice().sort((p, q) => p.y - q.y).forEach(e => {
+    drawFoe(ctx, e.type, e.x * cs, e.y * cs, cs, e.face, e.anim, e.lunge);
+    const r = EN[e.type].r * cs * (EN[e.type].cav ? 1.2 : 1);
+    if (e.hp < e.max) bar(e.x * cs - r, e.y * cs - r * 1.7 - 4, r * 2, e.hp / e.max, '#e04a3a');
+  });
+  S.shots.forEach(s => {
+    const f = Math.min(1, s.t / s.dur), x = (s.x + (s.tx - s.x) * f) * cs, y = (s.y + (s.ty - s.y) * f) * cs - (s.kind === 'cata' ? Math.sin(f * Math.PI) * cs * 1.2 : 0);
+    if (s.kind === 'cata') { ell(ctx, x, y, cs * .12, cs * .12, '#6f767c'); }
+    else { const an = Math.atan2(s.ty - s.y, s.tx - s.x); ctx.strokeStyle = s.kind === 'enemyArrow' ? '#3a2717' : '#fff3d6'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - Math.cos(an) * cs * .3, y - Math.sin(an) * cs * .3); ctx.stroke(); }
+  });
+  S.fx.forEach(f => {
+    if (f.kind === 'hit') { ctx.fillStyle = `rgba(224,74,58,${f.life * 1.2})`; ctx.fillRect(5 * cs, 5 * cs, 2 * cs, 2 * cs); return; }
+    const r = (f.kind === 'boom' ? 1 : .5) * cs * (1 - f.life);
+    ctx.fillStyle = f.kind === 'boom' ? `rgba(255,140,40,${f.life * 1.5})` : `rgba(255,255,255,${f.life * 2})`;
+    ctx.beginPath(); ctx.arc(f.x * cs, f.y * cs, r + 4, 0, 7); ctx.fill();
+  });
+  bar(hx + hs * .1, hy - hs * .22, hs * .8, S.hp / maxHp(), S.hp / maxHp() > .35 ? '#5fbf3a' : '#e04a3a');
+}
+
+/* ---------- UI ---------- */
+function iconItem(cnv, t) {
+  const g = cnv.getContext('2d');
+  g.fillStyle = PAL[chOf(S.level)].b; rr(g, 0, 0, 80, 80, 14); g.fill();
+  if (ITEMS[t].kind === 'up') {
+    g.fillStyle = {reinforce:'#a3a9ae',shield:'#78c8ff',repair:'#f2b632'}[t]; g.beginPath(); g.arc(40, 40, 24, 0, 7); g.fill();
+    g.strokeStyle = '#2a1c12'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath();
+    if (t === 'reinforce') { g.moveTo(40, 28); g.lineTo(40, 52); g.moveTo(28, 40); g.lineTo(52, 40); }
+    else if (t === 'shield') { g.moveTo(40, 26); g.lineTo(52, 32); g.lineTo(48, 48); g.lineTo(40, 55); g.lineTo(32, 48); g.lineTo(28, 32); g.closePath(); }
+    else { g.moveTo(30, 50); g.lineTo(50, 30); g.moveTo(46, 26); g.lineTo(54, 34); }
+    g.stroke();
+  } else drawItem(g, t, 4, 4, 72);
+}
+function ui() {
+  const L = LVL(S.level), ch = chOf(S.level);
+  document.body.classList.toggle('ch2', ch === 2);
+  $('chip').textContent = ch === 2 ? '第二章 騎兵來襲' : '第一章 草原守衛';
+  $('sLv').textContent = S.level; $('sGold').textContent = S.gold;
+  $('sHp').style.background = S.hp / maxHp() > .35 ? 'var(--green)' : '#e04a3a';
+  $('track').innerHTML = Array.from({length: 20}, (_, i) => {
+    const lv = i + 1, done = lv < S.level || (S.phase === 'won' && lv <= 20);
+    return `<div class="pip${lv > 10 ? ' ch2' : ''}${done ? ' done' : ''}${lv === S.level && S.phase !== 'won' ? ' now' : ''}${lv === 10 ? ' cp' : ''}" title="第 ${lv} 關"></div>`;
+  }).join('');
+  $('cpLab').textContent = CP ? '記錄點：第 10 關已破' : '第 10 關破關 = 記錄點';
+  const grps = {};
+  ORDER.forEach((t, i) => {
+    const I = ITEMS[t], lvl = I.kind === 'up' ? S.up[t] : 0, full = I.max && lvl >= I.max;
+    (grps[I.grp] = grps[I.grp] || []).push(`<button class="it${tool === t ? ' sel' : ''}${S.gold < I.price && !full ? ' poor' : ''}" data-t="${t}" ${S.phase !== 'build' || full ? 'disabled' : ''}><canvas data-icon="${t}" width="80" height="80"></canvas><span><b>${I.kind === 'up' ? homeName() : ''}${I.name}${lvl ? ` <span class="lv">Lv${lvl}</span>` : ''}<kbd>${i + 1}</kbd></b><small>${I.desc}</small></span><span class="pr">${full ? '已滿' : I.price}</span></button>`);
+  });
+  grps['陷阱與塔'].push(`<button class="it${tool === 'pick' ? ' sel' : ''}" data-t="pick" ${S.phase !== 'build' ? 'disabled' : ''}><canvas data-icon="pick" width="80" height="80"></canvas><span><b>收回<kbd>0</kbd></b><small>點地圖上的物件，退錢</small></span><span></span></button>`);
+  $('items').innerHTML = Object.entries(grps).map(([g, rows]) => `<div class="grp">${g === '主屋升級' ? homeName() + '升級' : g}</div><div class="items">${rows.join('')}</div>`).join('');
+  document.querySelectorAll('[data-icon]').forEach(c => {
+    const t = c.dataset.icon;
+    if (t === 'pick') { const g = c.getContext('2d'); g.fillStyle = PAL[ch].b; rr(g, 0, 0, 80, 80, 14); g.fill(); g.fillStyle = '#f2b632'; g.beginPath(); g.arc(40, 40, 22, 0, 7); g.fill(); g.fillStyle = '#8a5a00'; g.font = '700 26px sans-serif'; g.textAlign = 'center'; g.fillText('退', 40, 49); }
+    else iconItem(c, t);
+  });
+  const foes = Object.keys(L.pool).concat(L.boss ? [L.boss] : []);
+  $('foes').innerHTML = foes.map(f => `<span class="foe"><canvas data-foe="${f}" width="72" height="72"></canvas>${EN[f].name}</span>`).join('');
+  document.querySelectorAll('[data-foe]').forEach(c => {
+    const g = c.getContext('2d'), f = c.dataset.foe, cav = EN[f].cav;
+    g.fillStyle = PAL[ch].b; rr(g, 0, 0, 72, 72, 12); g.fill();
+    const u = cav ? (f === 'centaur' ? 40 : f === 'chariot' ? 48 : 64) : 64;
+    drawFoe(g, f, f === 'chariot' ? 46 : 36, cav ? (f === 'centaur' ? 46 : 46) : 38, u, 1, 1, 0);
+  });
+  $('foeNote').textContent = `${L.w} 波，從 ${L.s} 個方向來${ch === 2 ? `，強度 ×${L.m.toFixed(1)}` : `，強度 ×${L.m.toFixed(1)}`}${L.boss ? '，第 60 秒頭目登場' : ''}。`;
+  $('bStart').disabled = S.phase !== 'build';
+  $('bStart').textContent = S.phase === 'defend' ? '防禦中…' : `開始第 ${S.level} 關`;
+  $('bPause').disabled = S.phase !== 'defend';
+  $('bPause').textContent = paused ? '繼續' : '暫停';
+  $('shopNote').textContent = S.phase === 'defend' ? '防禦中不能建造或購買。' : `第 ${S.level} 關撐 ${L.d} 秒，過關得 ${reward(S.level)} 金幣。選物品後點地圖放置。`;
+  const tl = $('tl');
+  tl.querySelectorAll('.mk').forEach(m => m.remove());
+  (S.waves || []).forEach(w => { const m = document.createElement('div'); m.className = 'mk'; m.style.left = (100 * w / L.d) + '%'; tl.appendChild(m); });
+  $('rec').textContent = best.runs || best.level ? `最佳紀錄：第 ${best.level} 關（撐 ${best.secs} 秒）· 已玩 ${best.runs} 輪 · 全破 ${best.wins} 次` : '';
+  timeUi();
+}
+function timeUi() {
+  const L = LVL(S.level);
+  $('tlFill').style.width = (100 * Math.min(1, S.t / L.d)) + '%';
+  $('tlText').textContent = S.phase === 'defend' ? `剩餘 ${Math.max(0, Math.ceil(L.d - S.t))} 秒 · 場上敵人 ${S.enemies.length}` : `建造中：撐過 ${L.d} 秒即過關 · ${L.w} 波敵人`;
+  $('sHpT').textContent = `${homeName()} HP ${Math.ceil(S.hp)} / ${maxHp()}`;
+  $('sHp').style.width = (100 * S.hp / maxHp()) + '%';
+}
+function choose(t) {
+  if (S.phase !== 'build') return;
+  if (t !== 'pick' && ITEMS[t].kind === 'up') { buyUp(t); return; }
+  tool = t; ui();
+}
+$('items').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-t]'); if (!b || b.disabled) return;
+  choose(b.dataset.t);
+});
+function cellAt(ev) { const r = cv.getBoundingClientRect(); return [Math.floor((ev.clientX - r.left) / r.width * N), Math.floor((ev.clientY - r.top) / r.height * N)]; }
+cv.addEventListener('pointermove', ev => hover = cellAt(ev));
+cv.addEventListener('pointerleave', () => hover = null);
+cv.addEventListener('click', ev => {
+  if (S.phase !== 'build') return;
+  const [x, y] = cellAt(ev); hover = [x, y];
+  if (isHouse(x, y)) return;
+  if (tool === 'pick' || S.grid[key(x, y)]) pickUp(x, y); else place(tool, x, y);
+});
+document.addEventListener('keydown', ev => {
+  if (ev.target.closest && ev.target.closest('input,textarea')) return;
+  if (!$('ov').hidden || document.body.classList.contains('athome')) return;  // no shortcuts behind dialogs or on the home screen
+  if (/^[1-9]$/.test(ev.key)) choose(ORDER[+ev.key - 1]);
+  else if (ev.key === '0') choose('pick');
+  else if (ev.key === ' ' && S.phase === 'build') { ev.preventDefault(); startDefense(); }
+  else if ((ev.key === 'p' || ev.key === 'P') && S.phase === 'defend') { paused = !paused; ui(); }
+});
+$('bStart').onclick = startDefense;
+$('bHome').onclick = confirmHome;
+$('bSpeed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $('bSpeed').textContent = speed + '×'; };
+$('bPause').onclick = () => { paused = !paused; ui(); };
+
+let last = performance.now(), acc = 0;
+function loop(now) {
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  if (!paused && S.phase === 'defend') { acc += dt * speed; while (acc > 1 / 60) { step(1 / 60); acc -= 1 / 60; } timeUi(); }
+  AU.setWant(paused ? null : musicFor());
+  draw();
+  requestAnimationFrame(loop);
+}
+const ro = new ResizeObserver(() => { resize(); draw(); });
+
+function start(data) {
+  audioUi();
+  S = fresh();
+  if (data && data.level) resumeData = data;
+  goHome();
+  ro.observe(cv);
+  requestAnimationFrame(loop);
+}
+window.claude?.hot?.snapshot?.(() => ['title', 'lost', 'won'].includes(S.phase) ? {} : {level: S.level, gold: S.gold, up: S.up, grid: packGrid()});
+window.__G = {AU, musicFor, get S() { return S; }, step, place, buyUp, pickUp, startDefense, toBuild, restart, fromCheckpoint, saveCheckpoint, ITEMS, LEVELS, reward, get CP() { return CP; }};
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
