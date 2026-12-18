@@ -687,7 +687,7 @@ function restart() {
   S = fresh(); toBuild();
 }
 /* chapter 2 starts from scratch: empty board, no upgrades, fixed starting gold */
-const CH2_GOLD = 300;
+const CH2_GOLD = 400;
 function newChapter2() { S.grid = {}; S.up = {reinforce:0, shield:0, repair:0}; S.gold = CH2_GOLD; }
 function fromCheckpoint() {
   if (!CP) return restart();
