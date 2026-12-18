@@ -228,9 +228,9 @@ const ITEMS = {
   wood:{name:'木牆',price:20,kind:'wall',hp:100,desc:'HP 100（第二章 200）',grp:'防禦牆'},
   stone:{name:'石牆',price:60,kind:'wall',hp:300,desc:'HP 300（第二章 600）',grp:'防禦牆'},
   iron:{name:'鐵牆',price:120,kind:'wall',hp:700,desc:'HP 700（第二章 1400）',grp:'防禦牆'},
-  spike:{name:'尖刺陷阱',price:40,kind:'trap',uses:3,dmg:30,desc:'30 傷害，可踩 3 次',grp:'陷阱與塔'},
-  arrow:{name:'箭塔',price:100,kind:'tower',hp:200,range:4,dmg:5,rate:.5,desc:'每秒 10，射程 4',grp:'陷阱與塔'},
-  cata:{name:'投石機',price:180,kind:'tower',hp:250,range:6,dmg:25,rate:3,splash:1.3,desc:'範圍 25／3 秒，射程 6',grp:'陷阱與塔'},
+  spike:{name:'尖刺陷阱',price:40,kind:'trap',uses:3,dmg:30,desc:'30 傷害（第二章 45），可踩 3 次',grp:'陷阱與塔'},
+  arrow:{name:'箭塔',price:100,kind:'tower',hp:200,range:4,dmg:5,rate:.5,desc:'每秒 10（第二章 15），射程 4',grp:'陷阱與塔'},
+  cata:{name:'投石機',price:180,kind:'tower',hp:250,range:6,dmg:25,rate:3,splash:1.3,desc:'範圍 25（第二章 38）／3 秒，射程 6',grp:'陷阱與塔'},
   reinforce:{name:'加固',price:80,kind:'up',desc:'最大 HP +200',grp:'主屋升級'},
   shield:{name:'護盾符文',price:150,kind:'up',max:2,desc:'受到傷害 -15%',grp:'主屋升級'},
   repair:{name:'修理工',price:120,kind:'up',desc:'每秒回復 3 HP',grp:'主屋升級'}
@@ -273,6 +273,7 @@ const LVL = lv => LEVELS[lv - 1];
 const pay1 = lv => lv === 1 ? 100 : 150 + 100 * (lv - 2);
 const reward = lv => lv <= 10 ? pay1(lv) : Math.round(pay1(lv - 10) * PAY2);
 const HPX = () => chOf(S.level) === 2 ? 2 : 1;
+const DMGX = () => chOf(S.level) === 2 ? 1.5 : 1;  // chapter 2 towers and traps hit harder (the castle starts from scratch)
 const imax = t => ITEMS[t].hp * HPX();
 const refund = b => { const I = ITEMS[b.type]; return Math.round(I.price * Math.min(1, I.kind === 'trap' ? b.uses / I.uses : b.hp / imax(b.type))); };
 const chOf = lv => lv > 10 ? 2 : 1;
@@ -584,7 +585,7 @@ function stepEnemy(e, dt) {
     e.x = tx; e.y = ty; e.cx = nx; e.cy = ny; e.next = null;
     const tr = S.grid[k];
     if (tr && tr.type === 'spike') {
-      hurtE(e, ITEMS.spike.dmg, false);
+      hurtE(e, ITEMS.spike.dmg * DMGX(), false);
       tr.uses--;
       S.fx.push({x: tx, y: ty, life: .3, kind: 'spark'}); AU.sfx('trap');
       if (tr.uses <= 0) { delete S.grid[k]; field(); }
@@ -609,8 +610,8 @@ function stepTowers(dt) {
     S.shots.push({x: b.x + .5, y: b.y + .5, tx, ty, t: 0, dur: b.type === 'cata' ? .7 : .2, kind: b.type, hit: () => {
       if (I.splash) {
         S.fx.push({x: tx, y: ty, life: .5, kind: 'boom'}); AU.sfx('boom');
-        S.enemies.forEach(e => { if (Math.hypot(e.x - tx, e.y - ty) <= I.splash) hurtE(e, I.dmg, true); });
-      } else if (tgt.hp > 0) hurtE(tgt, I.dmg, true);
+        S.enemies.forEach(e => { if (Math.hypot(e.x - tx, e.y - ty) <= I.splash) hurtE(e, I.dmg * DMGX(), true); });
+      } else if (tgt.hp > 0) hurtE(tgt, I.dmg * DMGX(), true);
     }});
   }
 }
@@ -657,9 +658,9 @@ function win() {
       [['回首頁', goHome, 'go'], ['從記錄點再挑戰第二章', fromCheckpoint, 'alt']]);
   } else if (lv === 10) {
     S.level = 11; S.phase = 'cleared';
-    Object.values(S.grid).forEach(b => { if (ITEMS[b.type].kind !== 'trap') b.hp *= 2; });
+    newChapter2();
     saveCheckpoint();
-    showOv(`<h2>第一章破關！</h2><p>撐過 180 秒，打倒魔王，獲得</p><p class="big num">+${g} 金幣</p><p><b>記錄點已存。</b>主屋升級成城堡（基礎 HP 1000），所有牆和塔耐久加倍。第二章騎兵速度更快、強度加倍，過關獎勵 1.5 倍。</p><p class="note">第二章失敗時，會回到這個記錄點從第 11 關重來。</p>`,
+    showOv(`<h2>第一章破關！</h2><p>撐過 180 秒，打倒魔王，獲得</p><p class="big num">第二章解鎖</p><p><b>記錄點已存。</b>第二章從頭來過：建築、升級全部清空，以 <b>${CH2_GOLD} 金幣</b>重新建造城堡（基礎 HP 1000，牆和塔耐久加倍、塔與陷阱傷害 ×1.5）。騎兵速度更快、強度加倍，過關獎勵 1.5 倍。</p><p class="note">第二章失敗時，會從第 11 關、${CH2_GOLD} 金幣重來。</p>`,
       [['進入第二章：第 11 關', toBuild, 'go']]);
   } else {
     S.level++; S.phase = 'cleared';
@@ -673,7 +674,7 @@ function lose() {
   const secs = Math.floor(S.t);
   bumpBest(S.level, secs);
   if (chOf(S.level) === 2 && CP) {
-    showOv(`<h2>防禦失敗</h2><p>${homeName()}在第 ${S.level} 關第 ${secs} 秒被攻破。</p><p>回到記錄點：第 11 關，金幣與建築恢復成第一章破關時的狀態。</p>`,
+    showOv(`<h2>防禦失敗</h2><p>${homeName()}在第 ${S.level} 關第 ${secs} 秒被攻破。</p><p>回到記錄點：從第 11 關重來，建築清空，金幣 ${CH2_GOLD}。</p>`,
       [['從記錄點重來（第 11 關）', fromCheckpoint, 'go'], ['回首頁', goHome, 'alt']]);
   } else {
     showOv(`<h2>防禦失敗</h2><p>${homeName()}在第 ${S.level} 關第 ${secs} 秒被攻破。</p><p>無法接關：金幣、裝備、進度全部清空。</p>`,
@@ -685,11 +686,13 @@ function restart() {
   best.runs++; saveBest();
   S = fresh(); toBuild();
 }
+/* chapter 2 starts from scratch: empty board, no upgrades, fixed starting gold */
+const CH2_GOLD = 300;
+function newChapter2() { S.grid = {}; S.up = {reinforce:0, shield:0, repair:0}; S.gold = CH2_GOLD; }
 function fromCheckpoint() {
   if (!CP) return restart();
   best.runs++; saveBest();
-  S = fresh(); S.level = 11; S.gold = CP.gold; S.up = {...CP.up};
-  CP.grid.forEach(b => { S.grid[key(b.x, b.y)] = {type:b.type,x:b.x,y:b.y,hp:b.hp,uses:b.uses ?? undefined}; });
+  S = fresh(); S.level = 11; newChapter2();
   toBuild();
 }
 let homeView = 'title';
@@ -758,7 +761,7 @@ function renderHome() {
       <header><canvas data-chap="2" width="128" height="128"></canvas><div><h2>第二章 騎兵來襲</h2><p class="tag">騎兵與半人馬王 · 失敗回到記錄點</p></div></header>
       <div class="lvls">${lvTiles(11)}</div>
       <button class="mi main1" id="hc2" ${open2 ? '' : 'disabled'}>${open2 ? '' : LOCK}進入 第 11 關 ～ 第 20 關</button>
-      <p class="lockmsg">${open2 ? '已解鎖：從記錄點（第 11 關）出發。' : '通過第 10 關後解鎖。'}</p>
+      <p class="lockmsg">${open2 ? `已解鎖：從第 11 關出發，${CH2_GOLD} 金幣重新建造。` : '通過第 10 關後解鎖。'}</p>
     </article>
   </div>
   <ul class="howto">
